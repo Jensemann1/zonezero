@@ -1,0 +1,51 @@
+{
+ "name": "Berlin Mitte – Alexanderplatz",
+ "osm": "/tmp/alex/alex.osm",
+ "lod2": "/tmp/alex/lod2/*/*.xml",
+ "lat0": 52.5192,
+ "lon0": 13.41,
+ "hw": 300,
+ "hd": 380,
+ "enter_box": [
+  -285,
+  -365,
+  285,
+  365
+ ],
+ "enter_center": [
+  0,
+  120
+ ],
+ "enter_n": 150,
+ "enter_lim": [
+  6.5,
+  70,
+  35,
+  5,
+  200
+ ],
+ "win": [
+  0.75,
+  2.55,
+  1.2
+ ],
+ "glass": true,
+ "spawns": [
+  [
+   150,
+   -280
+  ],
+  [
+   -60,
+   300
+  ]
+ ],
+ "out": "maps/alexanderplatz.js",
+ "attr": "Kartendaten © OpenStreetMap-Mitwirkende, ODbL · Gebäude: Geoportal Berlin / 3D-Gebäudemodelle LoD2, dl-de/zero-2-0",
+ "enter_rect": 0.85,
+ "max_floors": 5,
+ "multi_door": true,
+ "door_plaza": true,
+ "door_dist": 4,
+ "door_any": true
+}

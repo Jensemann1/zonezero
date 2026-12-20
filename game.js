@@ -64,7 +64,7 @@ const scene = new THREE.Scene();
 const SKY = HQ ? 0xc7b9a6 : 0xa9bccb;
 scene.background = col(SKY);
 scene.fog = HQ ? new THREE.FogExp2(col(SKY).getHex(), 0.0058) : new THREE.Fog(SKY, 50, 190);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 600);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 1500);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 const SUN_DIR = HQ ? new THREE.Vector3(-0.62, 0.36, 0.7).normalize() : new THREE.Vector3(-45, 70, 30).normalize();
@@ -216,8 +216,9 @@ const mats = {};
 for (const k in KIND) { const v = KIND[k]; mats[k] = M({ color: v[0], map: v[1], nmap: v[2], rough: v[5], metal: v[6], ns: 0.8 }); }
 
 // ---------------------------------------------------------------- Kartenwahl
-const MAPID = ((params.get('map') || store.get('kf_map') || 'bf') === 'hafen' || !window.ZZ_MAP) ? 'hafen' : 'bf';
-const TOWN = MAPID === 'bf' ? window.ZZ_MAP : null;
+const MAPID = window.ZZ_MAP && (window.ZZ_MAPID === 'alex' || window.ZZ_MAPID === 'bf') ? window.ZZ_MAPID : 'hafen';
+const TOWN = MAPID !== 'hafen' ? window.ZZ_MAP : null;
+if (MAPID === 'alex') { if (!HQ) scene.fog.far = 420; } else { camera.far = 600; camera.updateProjectionMatrix(); } // Fernsehturm soll von weitem zu sehen sein
 // Echtes Gelände (DGM1, © GeoBasis-DE/LGB, dl-de/by-2-0): Höhenraster in Dezimetern, GH(x, z) = Bodenhöhe in m
 const HG = (() => {
   const g = TOWN && TOWN.hg; if (!g) return null;
@@ -234,7 +235,7 @@ function GH(x, z) {
   const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * HG.nx + i, H = HG.h;
   return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + HG.nx] * (1 - u) + H[k + HG.nx + 1] * u) * v;
 }
-const MAPNAME = TOWN ? 'Bad Freienwalde' : 'Hafen 04';
+const MAPNAME = MAPID === 'alex' ? 'Berlin Alexanderplatz' : TOWN ? 'Bad Freienwalde' : 'Hafen 04';
 const MAPW = TOWN ? TOWN.hw * 2 + 2 : 102, MAPH = TOWN ? TOWN.hd * 2 + 2 : 82, MX0 = -MAPW / 2, MZ0 = -MAPH / 2;
 // ---------------------------------------------------------------- map: Hafen 04
 const boxes = [];
@@ -540,6 +541,29 @@ function buildTown(T) {
   const PLASTER = [0xfff4e0, 0xf4e2c0, 0xe4e8e0, 0xffe2c4, 0xe0d0b8, 0xfffaf0, 0xd8bfa4, 0xf0e8d0];
   const ROOFC = [0xffffff, 0xf0e0d8, 0xd8c8c0, 0x8a8890, 0xffe8e0];
   const W = { p: [], u: [], c: [] }, S = { p: [], u: [], c: [] }, Rf = { p: [], u: [], c: [] }, F = { p: [], u: [] };
+  // Fassaden-Baukasten: 0 Altbau (Putz), 1 Plattenbau (Betonplatten), 2 Glas/Büro – Stil steckt in b[1] >> 3
+  const WP = { p: [], u: [], c: [] }, WG = { p: [], u: [], c: [] }, WS = [W, WP, WG];
+  const plattTex = canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#c9c4b8'; g.fillRect(0, 0, w, h); speckle(g, w, h, .12, 9000);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(60,50,40,${Math.random() * .06})`; g.fillRect(Math.random() * w, 0, 2 + Math.random() * 6, h); } // Regenspuren
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 5); g.fillRect(0, 0, 5, h); // Plattenfugen
+    const x0 = 0.22 * w, x1 = 0.78 * w, y0 = 0.3 * h, y1 = 0.78 * h;
+    g.fillStyle = '#5a5850'; g.fillRect(x0 - 8, y0 - 8, x1 - x0 + 16, y1 - y0 + 16);
+    const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#9fb2c0'); gr.addColorStop(0.5, '#3a4652'); gr.addColorStop(1, '#141a20');
+    g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.fillStyle = '#e8e6e0'; g.fillRect(x0 + (x1 - x0) * 0.62, y0, 7, y1 - y0); g.fillRect(x0, y0, x1 - x0, 6); g.fillRect(x0, y1 - 6, x1 - x0, 6);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0 - 10, y1 + 8, x1 - x0 + 20, 10);
+  });
+  const glasTex = canvasTex(512, 512, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#8ea6b8'); gr.addColorStop(0.5, '#3e5466'); gr.addColorStop(1, '#22323e');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a3036'; g.fillRect(0, h * 0.8, w, h * 0.2); // Brüstungsband
+    g.fillStyle = '#b8bec4'; for (let x = 0; x <= w; x += w / 2) g.fillRect(x - 5, 0, 10, h); g.fillRect(0, h * 0.8 - 5, w, 10); g.fillRect(0, 0, w, 6);
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(0, h * 0.8); g.lineTo(w * 0.35, 0); g.lineTo(w * 0.55, 0); g.lineTo(w * 0.2, h * 0.8); g.fill();
+  });
+  const plattMat = M({ color: 0xffffff, map: plattTex, rough: 0.9 }), glasMat = M({ color: 0xffffff, map: glasTex, rough: 0.15, metal: 0.4, env: 1.2 });
+  plattMat.vertexColors = true; glasMat.vertexColors = true;
+  const PLATTC = [0xffffff, 0xf0ece0, 0xe4e8ec, 0xfff0dc, 0xdcd8d0, 0xf4f4f4, 0xe8dcc8, 0xd8dce0], GLASC = [0xffffff, 0xe0ecf4, 0xd8e4e0, 0xf0f0f8, 0xe8e8e8, 0xd0dcec, 0xf0e8e0, 0xe4f0f4];
   const tmpC = new THREE.Color();
   function quad(Bf, a, b, c, d, ua, ub, uc, ud, colr) { for (const [v, u] of [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]) { Bf.p.push(v[0], v[1], v[2]); Bf.u.push(u[0], u[1]); if (Bf.c) Bf.c.push(colr.r, colr.g, colr.b); } }
   function tri3(Bf, a, b, c, ua, ub, uc, colr) { for (const [v, u] of [[a, ua], [b, ub], [c, uc]]) { Bf.p.push(v[0], v[1], v[2]); Bf.u.push(u[0], u[1]); if (Bf.c) Bf.c.push(colr.r, colr.g, colr.b); } }
@@ -558,8 +582,9 @@ function buildTown(T) {
     const b = T.b[bi], kind = b[2]; let P = pts(b, 3); if (P.length < 3) continue;
     const [lo, hi] = T.bz ? T.bz[bi] : [0, 0], h = b[0] + hi; // Wände ab Geländetiefstpunkt lo, Erdgeschoss auf hi
     if (polyArea(P) < 0) P = P.reverse();
-    const wc = tmpC.set(PLASTER[b[1]]); if (HQ) wc.convertSRGBToLinear(); const wcol = wc.clone();
-    const big = Math.abs(polyArea(P)) > 400, onStreet = !big && h > 6;
+    const sty = Math.min(2, b[1] >> 3), Wb = WS[sty];
+    const wc = tmpC.set((sty === 1 ? PLATTC : sty === 2 ? GLASC : PLASTER)[b[1] & 7]); if (HQ) wc.convertSRGBToLinear(); const wcol = wc.clone();
+    const big = Math.abs(polyArea(P)) > 400, onStreet = !big && h > 6 && sty === 0;
     if (kind !== 1 && kind !== 3) {
       let perim = 0;
       for (let i = 0; i < P.length; i++) {
@@ -567,12 +592,12 @@ function buildTown(T) {
         const u0 = perim / 3.2, u1 = (perim + l) / 3.2; perim += l;
         const gH = onStreet ? hi + 3.4 : lo;
         if (onStreet) { quad(S, [x0, hi, z0], [x1, hi, z1], [x1, gH, z1], [x0, gH, z0], [u0, 0], [u1, 0], [u1, 1], [u0, 1], wcol); if (hi - lo > 0.05) quad(W, [x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], [u0, 0.02], [u1, 0.02], [u1, 0.08], [u0, 0.08], wcol); }
-        quad(W, [x0, gH, z0], [x1, gH, z1], [x1, h, z1], [x0, h, z0], [u0, (gH - hi) / 3.2], [u1, (gH - hi) / 3.2], [u1, (h - hi) / 3.2], [u0, (h - hi) / 3.2], wcol);
+        quad(Wb, [x0, gH, z0], [x1, gH, z1], [x1, h, z1], [x0, h, z0], [u0, (gH - hi) / 3.2], [u1, (gH - hi) / 3.2], [u1, (h - hi) / 3.2], [u0, (h - hi) / 3.2], wcol);
       }
     }
     // Dach: Satteldach bei rechteckigen Häusern, sonst flach
     const o = obb(P), rc = tmpC.set(ROOFC[(b[1] * 7 + P.length) % ROOFC.length]); if (HQ) rc.convertSRGBToLinear(); const rcol = rc.clone();
-    const rect = o && Math.abs(polyArea(P)) / o.ar > 0.82 && (o.b1 - o.b0) < 16 && kind !== 1 && b[0] < 16;
+    const rect = o && Math.abs(polyArea(P)) / o.ar > 0.82 && (o.b1 - o.b0) < 16 && kind !== 1 && b[0] < 16 && sty === 0;
     if (rect) {
       const L = o.a1 - o.a0, Wd = o.b1 - o.b0, alongA = L >= Wd;
       const toW = (s, t, y) => [s * o.ux - t * o.uz, y, s * o.uz + t * o.ux];
@@ -607,7 +632,8 @@ function buildTown(T) {
     g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = cast && SHADOWS; m.receiveShadow = SHADOWS; scene.add(m);
   }
   wallMatT.side = THREE.DoubleSide; roofMat.side = THREE.DoubleSide; flatMat.side = THREE.DoubleSide; shopMat.side = THREE.DoubleSide;
-  mk(W, wallMatT); mk(S, shopMat); mk(Rf, roofMat); mk(F, flatMat);
+  plattMat.side = glasMat.side = THREE.DoubleSide;
+  mk(W, wallMatT); mk(WP, plattMat); mk(WG, glasMat); mk(S, shopMat); mk(Rf, roofMat); mk(F, flatMat);
   // ---------------- Bäume (instanziert)
   const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 1, 7), crownG = new THREE.IcosahedronGeometry(1, 1);
   const leafTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(0,${Math.random() < .5 ? 40 : 0},0,${Math.random() * .35})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 0, 7); g.fill(); } });
@@ -632,6 +658,21 @@ function buildTown(T) {
       const m = new THREE.Mesh(boxGeo, mat); m.scale.set(br[0] === 'h' ? 0.9 : 0.3, hh, l); const gy = Math.min(GH(x0, z0), GH(x1, z1)); m.scale.y = hh + Math.abs(GH(x0, z0) - GH(x1, z1)); m.position.set((x0 + x1) / 2, gy + m.scale.y / 2, (z0 + z1) / 2); m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       m.castShadow = m.receiveShadow = SHADOWS; scene.add(m);
     }
+  }
+  // ---------------- Wahrzeichen: Fernsehturm
+  for (const lm of T.lm || []) {
+    if (lm[0] !== 'tv') continue;
+    const [, x, z, H] = lm, gy = GH(x, z), cm = M({ color: 0xd8d6d0, map: concTex, rough: 0.8 }), km = M({ color: 0x9aa0a6, rough: 0.25, metal: 0.8, env: 1.4 });
+    const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, gy + y, z); m.castShadow = m.receiveShadow = SHADOWS; scene.add(m); return m; };
+    add(new THREE.CylinderGeometry(4.5, 16, 200, 32, 1, true), cm, 100);           // Schaft
+    add(new THREE.CylinderGeometry(5, 5, 8, 24), cm, 194);                          // Hals
+    add(new THREE.SphereGeometry(16, 40, 28), km, 212);                              // Kugel
+    add(new THREE.CylinderGeometry(15.4, 15.4, 4, 40), M({ color: 0x24282c, rough: 0.2, metal: 0.3 }), 214); // Fensterband
+    add(new THREE.CylinderGeometry(3.2, 3.6, 22, 16), cm, 238);                     // Antennenfuß
+    const ant = add(new THREE.CylinderGeometry(1.2, 2, H - 249, 10), M({ color: 0xe8e0d8, rough: 0.6 }), 249 + (H - 249) / 2);
+    for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(1.35, 1.35, 6, 10), M({ color: 0xc83a2a, rough: 0.6 }), 260 + k * 18);
+    const r = new THREE.PointLight(0xff2010, 2, 60); r.position.set(x, gy + H, z); scene.add(r);
+    boxes.push({ min: new THREE.Vector3(x - 11, gy - 2, z - 11), max: new THREE.Vector3(x + 11, gy + 200, z + 11), kind: 'bld' });
   }
   // ---------------- Kollision aus dem Raster (unsichtbar)
   T.rects.forEach((q, i) => { const z = T.rz ? T.rz[i] : [0, q[4]]; boxes.push({ min: new THREE.Vector3(q[0], z[0], q[1]), max: new THREE.Vector3(q[2], z[1], q[3]), kind: 'bld' }); });
@@ -693,6 +734,92 @@ function buildInteriors(list) {
   });
 }
 if (TOWN && TOWN.ob) buildInteriors(TOWN.ob);
+// ---------------------------------------------------------------- Fensterscheiben: durchsichtig, zerbrechen bei Schuss oder Durchspringen
+const GLS = [], GLG = new Map(), GLC = 6; let glassMesh = null;
+const shards = [];
+if (TOWN && TOWN.gl && TOWN.gl.length) {
+  const mat = HQ ? new THREE.MeshStandardMaterial({ color: col(0xcfe4ee), roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.22, envMapIntensity: 1.6, side: THREE.DoubleSide, depthWrite: false })
+    : new THREE.MeshLambertMaterial({ color: 0xbfd8e4, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+  glassMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, TOWN.gl.length);
+  const o3 = new THREE.Object3D();
+  TOWN.gl.forEach((q, i) => {
+    const [x, z, dx, dz, hw, y0, y1] = q;
+    GLS.push({ x, z, dx, dz, hw, y0, y1, ok: true });
+    o3.position.set(x, (y0 + y1) / 2, z); o3.rotation.set(0, Math.atan2(-dz, dx), 0); o3.scale.set(hw * 2, y1 - y0, 1); o3.updateMatrix(); glassMesh.setMatrixAt(i, o3.matrix);
+    const k = Math.floor(x / GLC) * 4096 + Math.floor(z / GLC); let a = GLG.get(k); if (!a) GLG.set(k, a = []); a.push(i);
+  });
+  glassMesh.renderOrder = 2; scene.add(glassMesh);
+  const shG = new THREE.PlaneGeometry(0.12, 0.09), shM = new THREE.MeshBasicMaterial({ color: 0xdcecf4, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 60; i++) { const m = new THREE.Mesh(shG, shM); m.visible = false; scene.add(m); shards.push({ m, v: new THREE.Vector3(), r: new THREE.Vector3(), life: 0 }); }
+}
+let shardI = 0;
+function sGlass(vol) {
+  if (!AC || vol < 0.03) return; const t = AC.currentTime;
+  const n = AC.createBufferSource(); n.buffer = noiseBuf; const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.7 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.3);               // Bruch
+  for (let i = 0; i < 26; i++) {                                                            // klirrende Scherben
+    const tt = t + 0.02 + Math.pow(Math.random(), 1.6) * 0.75, o = AC.createOscillator(), gg = AC.createGain();
+    o.type = 'sine'; o.frequency.value = 2200 + Math.random() * 5200;
+    gg.gain.setValueAtTime(0.0001, t); gg.gain.setValueAtTime(0.1 * vol * (0.4 + Math.random()), tt); gg.gain.exponentialRampToValueAtTime(0.0005, tt + 0.03 + Math.random() * 0.09);
+    o.connect(gg); gg.connect(master); o.start(tt); o.stop(tt + 0.14);
+  }
+  const n2 = AC.createBufferSource(); n2.buffer = noiseBuf; const f2 = AC.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 5200; f2.Q.value = 1.2;
+  const g2 = AC.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.linearRampToValueAtTime(0.25 * vol, t + 0.08); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+  n2.connect(f2); f2.connect(g2); g2.connect(master); n2.start(t); n2.stop(t + 0.4);       // Rieseln
+}
+function breakGlass(i, local) {
+  const q = GLS[i]; if (!q || !q.ok) return;
+  q.ok = false; tmpM4.makeScale(0, 0, 0); glassMesh.setMatrixAt(i, tmpM4); glassMesh.instanceMatrix.needsUpdate = true;
+  const d = Math.hypot(q.x - camera.position.x, q.z - camera.position.z); sGlass(clamp(1 - d / 60, 0, 1));
+  for (let k = 0; k < 14; k++) {
+    const sh = shards[shardI++ % shards.length]; if (!sh) break; const a = (Math.random() - 0.5) * 2 * q.hw;
+    sh.m.position.set(q.x + q.dx * a, q.y0 + Math.random() * (q.y1 - q.y0), q.z + q.dz * a); sh.m.visible = true; sh.life = 1.6;
+    const s = (Math.random() - 0.5) * 5; sh.v.set(-q.dz * s + (Math.random() - .5), Math.random() * 2, q.dx * s + (Math.random() - .5)); sh.r.set(Math.random() * 9, Math.random() * 9, Math.random() * 9);
+  }
+  if (local) pushEvent({ ty: 'gl', n: i });
+}
+const tmpM4 = new THREE.Matrix4();
+function updateShards(dt) {
+  for (const s of shards) if (s.life > 0) {
+    s.life -= dt; s.v.y -= GRAV * dt; s.m.position.addScaledVector(s.v, dt);
+    const gy = GH(s.m.position.x, s.m.position.z) + 0.02; if (s.m.position.y < gy) { s.m.position.y = gy; s.v.set(0, 0, 0); s.r.set(0, 0, 0); }
+    s.m.rotation.x += s.r.x * dt; s.m.rotation.y += s.r.y * dt; if (s.life <= 0) s.m.visible = false;
+  }
+}
+// Schuss durch Scheiben: alle getroffenen Scheiben bis zur Entfernung t zerbrechen (Kugel fliegt weiter)
+function glassRay(o, d, maxT) {
+  if (!GLS.length) return;
+  const ex = o.x + d.x * maxT, ez = o.z + d.z * maxT, n = Math.ceil(maxT / GLC) + 1;
+  const seenC = new Set();
+  for (let k = 0; k <= n; k++) {
+    const x = o.x + (ex - o.x) * k / n, z = o.z + (ez - o.z) * k / n;
+    for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+      const key = (Math.floor(x / GLC) + ax) * 4096 + Math.floor(z / GLC) + az; if (seenC.has(key)) continue; seenC.add(key);
+      const a = GLG.get(key); if (!a) continue;
+      for (const i of a) {
+        const q = GLS[i]; if (!q.ok) continue;
+        const nx = -q.dz, nz = q.dx, den = d.x * nx + d.z * nz; if (Math.abs(den) < 1e-6) continue;
+        const t = ((q.x - o.x) * nx + (q.z - o.z) * nz) / den; if (t <= 0 || t > maxT) continue;
+        const hx = o.x + d.x * t - q.x, hz = o.z + d.z * t - q.z, hy = o.y + d.y * t;
+        if (Math.abs(hx * q.dx + hz * q.dz) <= q.hw && hy >= q.y0 && hy <= q.y1) breakGlass(i, true);
+      }
+    }
+  }
+}
+// Körper berührt Scheibe (rein- oder rausspringen)
+function glassBody(e) {
+  if (!GLS.length) return;
+  const p = e.pos, cx = Math.floor(p.x / GLC), cz = Math.floor(p.z / GLC);
+  for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+    const a = GLG.get((cx + ax) * 4096 + cz + az); if (!a) continue;
+    for (const i of a) {
+      const q = GLS[i]; if (!q.ok) continue;
+      const rx = p.x - q.x, rz = p.z - q.z;
+      if (Math.abs(rx * -q.dz + rz * q.dx) < PR + 0.05 && Math.abs(rx * q.dx + rz * q.dz) < q.hw + PR * 0.5 && p.y + PH > q.y0 && p.y < q.y1) breakGlass(i, true);
+    }
+  }
+}
 
 // ---------------------------------------------------------------- spawns & nav
 const SPAWNS = [[], []];
@@ -733,9 +860,10 @@ if (!TOWN) for (let x = -46; x <= 46; x += 3) for (let z = -37; z <= 37; z += 3)
 function physics(e, dt) {
   if (OBBS.length) {
     const n = Math.ceil(Math.max(Math.hypot(e.vel.x, e.vel.z), Math.abs(e.vel.y)) * dt / 0.12);
-    if (n > 1) { for (let i = 0; i < Math.min(n, 8); i++) physics1(e, dt / Math.min(n, 8)); return; }
+    if (n > 1) { for (let i = 0; i < Math.min(n, 8); i++) physics1(e, dt / Math.min(n, 8)); glassBody(e); return; }
   }
   physics1(e, dt);
+  glassBody(e);
 }
 function physics1(e, dt) {
   e.vel.y = Math.max(e.vel.y - GRAV * dt, -30);
@@ -826,6 +954,7 @@ function worldRay(o, d, maxT) {
 const bmin = new THREE.Vector3(), bmax = new THREE.Vector3();
 function traceShot(o, d, shooter, range) {
   let best = worldRay(o, d, range), ent = null, hs = false;
+  glassRay(o, d, best);
   for (const e of ents.values()) {
     if (e === shooter || !e.alive || e.team === shooter.team) continue;
     const p = e.rpos;
@@ -1011,7 +1140,7 @@ function loadSkyHDR() {
     scene.background = cube.texture; if (sky) sky.visible = false;
     pm.dispose();
     sun.color.copy(col(0xfff0dc)); sun.intensity = 3.0; hemi.intensity = 0.3;
-    scene.fog.color.copy(col(0xc4ccd4)); scene.fog.density = TOWN ? 0.0032 : 0.005;
+    scene.fog.color.copy(col(0xc4ccd4)); scene.fog.density = MAPID === 'alex' ? 0.0021 : TOWN ? 0.0032 : 0.005;
   });
 }
 // ---------------------------------------------------------------- Straßenmöbel und Autos (Poly Haven CC0, instanziert)
@@ -1206,6 +1335,7 @@ function handleEvent(ev) {
     const wn = String(ev.wn || '').slice(0, 24);
     if (ev.to === me.id) applyDamage(me, dmg, String(ev.by), !!ev.hs, wn);
     else if (net.isHost) { const t = ents.get(ev.to); if (t && t.bot) applyDamage(t, dmg, String(ev.by), !!ev.hs, wn); }
+  } else if (ev.ty === 'gl') { if (Number.isInteger(ev.n)) breakGlass(ev.n, false);
   } else if (ev.ty === 'gr' && Array.isArray(ev.p) && Array.isArray(ev.v)) { spawnNade(ev);
   } else if (ev.ty === 'kill') {
     addFeed(String(ev.bn || '?'), String(ev.vn || '?'), ev.bt === 0 || ev.bt === 1 ? ev.bt : 0, !!ev.hs);
@@ -1735,7 +1865,7 @@ function onPeerState(id, P) {
   if (Array.isArray(P.ev)) for (const ev of P.ev.slice(0, 40)) handleEvent(ev);
   if (!net.isHost && P.g && typeof P.g === 'object') {
     const G = P.g;
-    if ((G.m === 'bf' || G.m === 'hafen') && G.m !== MAPID && !window.__mapSwitch) { window.__mapSwitch = 1; location.replace(location.pathname + '?map=' + G.m + '#' + net.code); return; }
+    if ((G.m === 'bf' || G.m === 'alex' || G.m === 'hafen') && G.m !== MAPID && !window.__mapSwitch) { window.__mapSwitch = 1; location.replace(location.pathname + '?map=' + G.m + '#' + net.code); return; }
     if (Array.isArray(G.sc)) g.sc = [num(G.sc[0]), num(G.sc[1])];
     g.r = num(G.r, 1); g.tl = num(G.tl); g.ph = G.ph === 'over' ? 'over' : 'play'; g.w = num(G.w, -1);
   }
@@ -2025,7 +2155,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = step(now);
   renderEnts(dt);
-  updateFx(dt); updateNades(dt);
+  updateFx(dt); updateNades(dt); updateShards(dt);
   updateCamera(dt);
   if (composer) { finalPass.uniforms.time.value = (now % 10000) * 0.001; finalPass.uniforms.hurt.value = started && me.alive ? clamp(1 - me.hp / maxHp(), 0, 1) * 0.6 : 0; composer.render(dt); }
   else renderer.render(scene, camera);
@@ -2039,8 +2169,8 @@ setInterval(() => { if (document.hidden) { const n = performance.now(); let left
 // ---------------------------------------------------------------- menu
 const nm = $('nm');
 $(HQ ? 'qHi' : 'qLo').classList.add('on');
-$(TOWN ? 'mBf' : 'mHf').classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · Kartendaten © OpenStreetMap-Mitwirkende · Gelände © GeoBasis-DE/LGB' : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
-for (const [id, m] of [['mBf', 'bf'], ['mHf', 'hafen']]) $(id).onclick = () => { if (m !== MAPID) { store.set('kf_map', m); location.replace(location.pathname); } };
+$({ bf: 'mBf', alex: 'mAx', hafen: 'mHf' }[MAPID]).classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · ' + (TOWN.attr || '').replace('Kartendaten © ', '© ') : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
+for (const [id, m] of [['mBf', 'bf'], ['mAx', 'alex'], ['mHf', 'hafen']]) $(id).onclick = () => { if (m !== MAPID) { store.set('kf_map', m); location.replace(location.pathname); } };
 for (const [id, q] of [['qHi', 'high'], ['qLo', 'low']]) $(id).onclick = () => { if (q !== QUALITY) { store.set('kf_q', q); location.replace(location.pathname); } };
 if (SOFTWARE) $('status').textContent = 'Hinweis: Dein Browser nutzt gerade keine Grafikkarte, deshalb läuft das Spiel in niedriger Grafik. Für flüssiges Spiel in Chrome unter Einstellungen > System „Grafikbeschleunigung verwenden“ einschalten und Chrome neu starten.';
 nm.value = store.get('kf_name') || ('Rekrut' + ((Math.random() * 90 + 10) | 0));
@@ -2129,5 +2259,5 @@ function renderLoadouts() {
   }
 }
 renderLoadouts(); renderDaily();
-window.__kf = { me, ents, g, net, prog, nades, smokes, kit, gh: GH, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
+window.__kf = { me, ents, g, net, prog, nades, smokes, kit, gh: GH, GLS, glassRay, glassBody, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
 })();

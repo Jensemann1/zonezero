@@ -18,6 +18,7 @@ Eigenes Team-Shooter-Spiel im Browser (Prototyp). Team-Deathmatch 5 gegen 5 auf 
 ## Quellen und Lizenzen
 - Karte **Bad Freienwalde**: Kartendaten © OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License (ODbL), https://www.openstreetmap.org/copyright. Die umgewandelten Kartendaten in `maps/badfreienwalde.js` stehen ebenfalls unter der ODbL.
 - Gelände Bad Freienwalde (Höhenraster `hg` in `maps/badfreienwalde.js`): © GeoBasis-DE/LGB (2026), Datenlizenz Deutschland – Namensnennung – 2.0 (https://www.govdata.de/dl-de/by-2-0), Daten geändert (auf 2-m-Raster umgerechnet). Erzeugt mit `tools/terrain.py`.
+- Karte **Berlin Alexanderplatz** (`maps/alexanderplatz.js`, erzeugt mit `tools/build_map.py tools/alexanderplatz.json` und `tools/terrain.py`): Kartendaten © OpenStreetMap-Mitwirkende (ODbL); Gebäudegrundrisse und -höhen aus Geoportal Berlin / 3D-Gebäudemodelle LoD2 und Gelände aus Geoportal Berlin / DGM1, beide unter Datenlizenz Deutschland – Zero – 2.0 (https://www.govdata.de/dl-de/zero-2-0).
 - Soldaten-Figur und Animationen (`models/soldier.glb`): aus den three.js-Beispielen, ursprünglich von mixamo.com.
 - Three.js-Erweiterungen in `vendor/fx/` (MIT-Lizenz, three.js-Autoren).
 - Fototexturen (`tex/`), Himmel (`tex/sky.hdr`) und Modelle (`models/ph/`): Poly Haven (polyhaven.com), CC0.

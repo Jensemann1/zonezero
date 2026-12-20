@@ -204,7 +204,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 
 <div class="ov" id="menu"><div class="mwrap">
   <h1>ZONE ZERO</h1>
-  <p class="sub">Team-Deathmatch 5 gegen 5 · <span id="mapSub">Karte</span> · Test 3.1 (begehbare Häuser)</p>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · <span id="mapSub">Karte</span> · Test 3.3</p>
   <label for="nm">Dein Rufname</label>
   <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
   <div class="row"><button class="main" id="host">Spiel mit Freunden erstellen</button><button id="solo">Allein gegen Bots</button></div>
@@ -213,7 +213,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
   <label for="sens1">Maus-Empfindlichkeit (in der Pause mit Esc jederzeit änderbar)</label>
   <input id="sens1" type="range" min="0.1" max="3" step="0.05" value="1">
   <label>Karte</label>
-  <div class="row qrow"><button id="mBf">Bad Freienwalde (echt)</button><button id="mHf">Hafen 04</button></div>
+  <div class="row qrow"><button id="mBf">Bad Freienwalde (echt)</button><button id="mAx">Berlin Alex (echt)</button><button id="mHf">Hafen 04</button></div>
   <label>Grafik</label>
   <div class="row qrow"><button id="qHi">Hoch (schöner)</button><button id="qLo">Niedrig (schneller)</button></div>
   <div id="status"></div>
@@ -227,7 +227,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
     <b>R</b><span>Nachladen · <b>M</b> Karte · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
     <b>Controller</b><span>Linker Stick laufen, rechter Stick zielen, RT schießen, LT Visier, A springen, X nachladen</span>
   </div>
-  <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.<br>Karte Bad Freienwalde: Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap-Mitwirkende</a> (ODbL). Gelände © GeoBasis-DE/LGB (2026), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener" style="color:inherit">dl-de/by-2-0</a>, Daten geändert.</p>
+  <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.<br>Karte Bad Freienwalde: Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap-Mitwirkende</a> (ODbL). Karte Berlin: Gebäude und Gelände Geoportal Berlin (dl-de/zero-2-0). Gelände Bad Freienwalde © GeoBasis-DE/LGB (2026), <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener" style="color:inherit">dl-de/by-2-0</a>, Daten geändert.</p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -244,7 +244,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 <script src="vendor/fx/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
-<script src="maps/badfreienwalde.js?v=4"></script>
-<script src="game.js?v=12"></script>
+<script>(function(){var F={bf:'badfreienwalde.js?v=4',alex:'alexanderplatz.js?v=1'},m=new URLSearchParams(location.search).get('map');try{m=m||localStorage.getItem('kf_map')}catch(e){}if(!m)m='bf';window.ZZ_MAPID=m;if(F[m])document.write('<script src="maps/'+F[m]+'"><\/script>')})()</script>
+<script src="game.js?v=13"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 """Echtes Gelände (DGM1 der LGB Brandenburg) in eine ZONE-ZERO-Karte backen.
-Aufruf: python3 tools/terrain.py maps/badfreienwalde.js gelaende_dgm1.tif
+Aufruf: python3 tools/terrain.py maps/karte.js gelaende.tif ['Namensnennung Gelände']
 Fügt der Karte hinzu: hg (Höhenraster), bz (Fuß/Sockel je Gebäude), rz (Kollisionsquader),
 verschiebt die begehbaren Häuser (ob) auf ihre Sockelhöhe und legt Bodenplatten darunter.
 Höhendaten: © GeoBasis-DE/LGB (2026), dl-de/by-2-0, Daten geändert.
@@ -13,6 +13,7 @@ LAT0, LON0, SX, SZ = 52.78725, 14.0320, 50, -120          # wie tools/build.py
 src = open(MAP, encoding='utf-8').read()
 head, body = src[:src.index('{')], src[src.index('{'):src.rindex('}') + 1]
 J = json.loads(body)
+if 'geo' in J: LAT0, LON0, SX, SZ = J['geo']['lat0'], J['geo']['lon0'], J['geo']['sx'], J['geo']['sz']
 assert 'hg' not in J, 'Karte hat schon Gelände – bitte von der OSM-Fassung ausgehen'
 
 d = rasterio.open(DGM); Z = d.read(1).astype(np.float64); tr = d.transform
@@ -76,8 +77,8 @@ J['rz'] = RZ
 # begehbare Häuser
 groups, OB = {}, []
 for q in J['ob']:
-    cx, cz, hx, hz, ux, uz, y0, y1, m = q
-    i = owner(cx, cz, (3,))
+    cx, cz, hx, hz, ux, uz, y0, y1, m = q[:9]
+    i = q[9] if len(q) > 9 else owner(cx, cz, (3,))
     if i is None:
         vx, vz = -uz, ux
         lo, hi = lohi([(cx + a * ux + b * vx, cz + a * uz + b * vz) for a, b in ((hx, hz), (hx, -hz), (-hx, -hz), (-hx, hz))])
@@ -94,8 +95,10 @@ for i, qs in groups.items():   # Bodenplatte vom Gelände bis zur Erdgeschoss-H�
     a0, a1, b0, b1 = min(A), max(A), min(B), max(B); am, bm = (a0 + a1) / 2, (b0 + b1) / 2
     OB.append([round(am * ux + bm * vx, 3), round(am * uz + bm * vz, 3), round((a1 - a0) / 2 - 0.05, 3), round((b1 - b0) / 2 - 0.05, 3), ux, uz, lo, hi, 2])
 J['ob'] = OB
+for g in J.get('gl', []):   # Glasscheiben mit ihrem Haus anheben
+    lo, hi = BZ[g[7]]; g[5] = round(g[5] + hi, 3); g[6] = round(g[6] + hi, 3)
 J['hg'] = dict(x0=X0, z0=Z0, s=S, nx=NX, nz=NZ, base=BASE, d=base64.b64encode(Hd.tobytes()).decode())
-J['attr'] = 'Kartendaten © OpenStreetMap-Mitwirkende, ODbL · Gelände © GeoBasis-DE/LGB (2026), dl-de/by-2-0, Daten geändert'
+J['attr'] = J['attr'] + ' · ' + (sys.argv[3] if len(sys.argv) > 3 else 'Gelände © GeoBasis-DE/LGB (2026), dl-de/by-2-0, Daten geändert')
 open(MAP, 'w', encoding='utf-8').write(head + json.dumps(J, separators=(',', ':')) + ';\n')
 print(f'Raster {NX}x{NZ}, Höhe {H.min():.1f}–{H.max():.1f} m NHN, Gebäude {len(BZ)}, Bodenplatten {len(groups)}')
 sp = J['sp']; print('Spawn-Höhen', [round(gh(*p), 1) for p in (sp[0][0], sp[1][0])])
