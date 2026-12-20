@@ -40,10 +40,15 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 
 // ---------------------------------------------------------------- renderer
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Grafik-Leistung erkennen: ohne Grafikkarte (Software-Rendering) stark vereinfachen
+const GPU = (() => { try { const c = document.createElement('canvas'); const x = c.getContext('webgl'); const d = x && x.getExtension('WEBGL_debug_renderer_info'); return d ? String(x.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
+const SOFTWARE = /Basic Render|SwiftShader|llvmpipe|Software/i.test(GPU);
+const QUALITY = (params.get('q') || store.get('kf_q') || (SOFTWARE || isTouch ? 'low' : 'high'));
+const renderer = new THREE.WebGLRenderer({ antialias: QUALITY === 'high', powerPreference: 'high-performance' });
+let renderScale = QUALITY === 'high' ? Math.min(devicePixelRatio, 1.5) : SOFTWARE ? 0.5 : 0.75;
+renderer.setPixelRatio(renderScale);
 renderer.setSize(innerWidth, innerHeight);
-const SHADOWS = !isTouch;
+const SHADOWS = QUALITY === 'high';
 renderer.shadowMap.enabled = SHADOWS;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
@@ -548,7 +553,11 @@ addEventListener('mousemove', e => {
   if (locked || (e.buttons & 1)) look(clamp(e.movementX, -150, 150) * 0.0004 * sens, clamp(e.movementY, -150, 150) * 0.0004 * sens);
 });
 function look(dx, dy) { const z = inp.ads ? 0.6 : 1; me.yaw -= dx * z; me.pitch = clamp(me.pitch - dy * z, -1.45, 1.45); }
-function requestLock() { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+function requestLock() {
+  // unadjustedMovement: rohe Mausdaten ohne Windows-Zeigerbeschleunigung
+  try { const p = cv.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { const q = cv.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) {} }); }
+  catch (e) { try { cv.requestPointerLock(); } catch (e2) {} }
+}
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === cv;
   if (started && !isTouch) setPause(!locked);
@@ -864,21 +873,33 @@ function updateCamera(dt) {
 }
 
 let last = performance.now();
+let fpsT = 0, fpsN = 0;
+function adaptQuality(dt) {
+  fpsT += dt; fpsN++;
+  if (fpsT < 3) return;
+  const fps = fpsN / fpsT; fpsT = 0; fpsN = 0;
+  if (fps < 40 && renderScale > 0.45) { renderScale = Math.max(0.45, renderScale - 0.15); renderer.setPixelRatio(renderScale); renderer.setSize(innerWidth, innerHeight); }
+}
 function step(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (started) {
     gatherInput(dt);
-    playerUpdate(dt);
-    inp.jump = false;
-    if (net.isHost) {
-      hostGameTick(dt);
-      botTimer -= dt; if (botTimer <= 0) { botTimer = 1; manageBots(); }
-      for (const e of ents.values()) if (e.bot && e.sim) botUpdate(e, dt);
-    } else {
+    const n = Math.ceil(dt / 0.034), sd = dt / n;
+    for (let i = 0; i < n; i++) {
+      playerUpdate(sd);
+      inp.jump = false;
+      if (net.isHost) {
+        hostGameTick(sd);
+        for (const e of ents.values()) if (e.bot && e.sim) botUpdate(e, sd);
+      }
+    }
+    if (net.isHost) { botTimer -= dt; if (botTimer <= 0) { botTimer = 1; manageBots(); } }
+    else {
       g.tl -= dt;
       const nowMs = performance.now();
       for (const e of [...ents.values()]) if (!e.bot && nowMs - e.seen > 8000) removeEnt(e.id);
     }
+    if (!document.hidden) adaptQuality(dt);
     checkRound();
     netTick(dt);
     updateHud(dt);
@@ -899,6 +920,7 @@ setInterval(() => { if (document.hidden) { const n = performance.now(); let left
 
 // ---------------------------------------------------------------- menu
 const nm = $('nm');
+if (SOFTWARE) $('status').textContent = 'Hinweis: Dein Browser nutzt gerade keine Grafikkarte, deshalb läuft das Spiel in niedriger Grafik. Für flüssiges Spiel in Chrome unter Einstellungen > System „Grafikbeschleunigung verwenden“ einschalten und Chrome neu starten.';
 nm.value = store.get('kf_name') || ('Rekrut' + ((Math.random() * 90 + 10) | 0));
 const hashCode = (location.hash || '').replace('#', '').toUpperCase();
 if (/^[A-Z0-9]{4}$/.test(hashCode)) { $('code').value = hashCode; $('status').textContent = 'Du wurdest eingeladen: Raum ' + hashCode + '. Klicke auf Beitreten.'; $('join').classList.add('main'); $('host').classList.remove('main'); }
