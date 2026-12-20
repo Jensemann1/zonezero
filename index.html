@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ZONE ZERO</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="ZONE ZERO: originaler Team-Shooter im Browser. Team-Deathmatch 5 gegen 5 auf der Karte Hafen 04, mit Bots und Online-Mehrspieler per Raumcode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#4c8dff;--orange:#ff8a33;--ink:#eef3f7;--bg:#0d1620;--panel:rgba(10,18,26,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 "Saira Condensed",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:6px;padding:10px 18px;min-height:44px;background:#22313f;font-weight:600;letter-spacing:.02em}
+button:hover{background:#2c4053}
+button:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+button.main{background:var(--orange);color:#1a0d02;font-weight:800;font-size:20px}
+button.main:hover{background:#ffa25c}
+input[type=text]{background:#0b141c;border:1px solid #33475a;border-radius:6px;padding:10px 12px;font-size:18px;width:100%}
+.hud{position:fixed;inset:0;pointer-events:none;display:none}
+.playing .hud{display:block}
+#xh{position:absolute;left:50%;top:50%;width:0;height:0}
+#xh i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#xh .h{width:9px;height:2px;top:-1px}
+#xh .v{width:2px;height:9px;left:-1px}
+#hm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0}
+#hm:before,#hm:after{content:"";position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg);box-shadow:0 0 3px #000}
+#hm:after{transform:rotate(-45deg)}
+#hm.kill:before,#hm.kill:after{background:#ff4040}
+#dot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff3b30;box-shadow:0 0 6px #ff3b30;opacity:0}
+#xp{position:absolute;left:calc(50% + 40px);top:calc(50% + 20px);font-size:20px;font-weight:800;color:#ffd27a;text-shadow:0 1px 3px #000;opacity:0}
+#lvup{position:absolute;top:20%;left:0;right:0;text-align:center;font-size:30px;font-weight:800;color:#ffd27a;text-shadow:0 2px 6px #000;display:none}
+.lvl{margin-top:14px;font-size:16px}
+.lvl .bar{height:6px;background:#22313f;border-radius:3px;margin-top:4px;overflow:hidden}
+.lvl .bar i{display:block;height:100%;background:var(--orange)}
+.lo{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:4px}
+.lo h4{grid-column:1/-1;margin:8px 0 0;font-size:15px;opacity:.8;font-weight:600}
+.lo button{text-align:left;padding:6px 10px;font-size:16px;line-height:1.2;background:#16222d;border:1px solid #2a3b4b;min-height:44px}
+.lo button.on{border-color:var(--orange);background:#2a1d12}
+.lo button:disabled{opacity:.45;cursor:default}
+.lo small{display:block;opacity:.7;font-size:13px;font-weight:500}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.75));opacity:0}
+#score{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;font-weight:800;font-size:26px;text-shadow:0 1px 3px #000}
+#score div{padding:2px 14px;min-width:70px;text-align:center}
+#s0{background:rgba(40,90,200,.75);border-radius:6px 0 0 6px}
+#s1{background:rgba(220,100,20,.8);border-radius:0 6px 6px 0}
+#timer{background:rgba(10,18,26,.8);font-size:20px;display:flex;align-items:center}
+#tag{position:absolute;top:56px;left:50%;transform:translateX(-50%);font-size:15px;opacity:.85;text-shadow:0 1px 2px #000}
+#net{position:absolute;top:10px;left:12px;font-size:15px;background:var(--panel);padding:6px 10px;border-radius:6px}
+#feed{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:16px}
+#feed div{background:var(--panel);padding:3px 10px;border-radius:4px}
+#hp{position:absolute;left:20px;bottom:20px;font-weight:800;font-size:44px;text-shadow:0 2px 4px #000;line-height:1}
+#hp small{display:block;font-size:14px;font-weight:600;opacity:.8}
+#hpbar{width:200px;height:8px;background:rgba(0,0,0,.5);margin-top:6px;border-radius:4px;overflow:hidden}
+#hpbar i{display:block;height:100%;width:100%;background:#e9f1f7}
+#ammo{position:absolute;right:20px;bottom:20px;text-align:right;font-weight:800;font-size:44px;text-shadow:0 2px 4px #000;line-height:1}
+#ammo small{font-size:20px;opacity:.7}
+#ammo span{display:block;font-size:14px;font-weight:600;opacity:.8}
+#msg{position:absolute;top:62%;left:0;right:0;text-align:center;font-size:24px;font-weight:600;text-shadow:0 2px 4px #000}
+#banner{position:absolute;top:28%;left:0;right:0;text-align:center;font-size:56px;font-weight:800;text-shadow:0 3px 8px #000;display:none}
+#banner small{display:block;font-size:22px;font-weight:600}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:5}
+#board{background:rgba(5,10,15,.55)}
+#board .card{background:var(--panel);padding:18px 22px;border-radius:10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;width:min(760px,94vw)}
+#board h3{margin:0 0 6px;font-size:22px}
+#board table{width:100%;border-collapse:collapse;font-size:17px}
+#board td{padding:3px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+#board td:not(:first-child){text-align:right;width:3em}
+#board tr.me td{color:#ffe28a}
+#menu{display:flex;background:linear-gradient(90deg,rgba(8,14,20,.92) 0,rgba(8,14,20,.75) 46%,rgba(8,14,20,.1) 100%);justify-content:flex-start}
+.mwrap{padding:4vh 6vw;max-width:600px;width:100%;max-height:100vh;overflow-y:auto}
+h1{margin:0;font-size:clamp(56px,9vw,104px);line-height:.9;font-weight:800;font-style:italic;letter-spacing:-.01em}
+.sub{margin:6px 0 28px;font-size:20px;opacity:.85}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.row>*{flex:1 1 160px}
+label{display:block;font-size:15px;opacity:.8;margin:14px 0 4px}
+#status{margin-top:14px;min-height:24px;color:#ffd2ad}
+.help{margin-top:22px;font-size:15px;opacity:.8;display:grid;grid-template-columns:auto 1fr;gap:2px 14px}
+.help b{color:#fff}
+.legal{margin-top:20px;font-size:13px;opacity:.55}
+#pause{background:rgba(5,10,15,.6)}
+#pause .card{background:var(--panel);padding:22px 26px;border-radius:10px;width:min(600px,94vw);max-height:94vh;overflow-y:auto}
+#pause h2{margin:0 0 6px;font-size:34px}
+.link{display:flex;gap:8px;margin-top:6px}
+.link input{font-size:15px}
+.link button{flex:none}
+input[type=range]{width:100%;accent-color:var(--orange)}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud">
+  <div id="vig"></div>
+  <div id="xh"><i class="h" id="xl"></i><i class="h" id="xr"></i><i class="v" id="xu"></i><i class="v" id="xd"></i></div>
+  <div id="hm"></div>
+  <div id="dot"></div>
+  <div id="net"></div>
+  <div id="score"><div id="s0">0</div><div id="timer">8:00</div><div id="s1">0</div></div>
+  <div id="tag"></div>
+  <div id="feed"></div>
+  <div id="hp">100<small>Gesundheit</small><div id="hpbar"><i></i></div></div>
+  <div id="ammo">30 <small>/ 30</small><span>VK-7 · Sturmgewehr</span></div>
+  <div id="msg"></div>
+  <div id="xp"></div>
+  <div id="lvup"></div>
+  <div id="banner"></div>
+</div>
+
+<div class="ov" id="board"><div class="card"><div><h3 style="color:var(--blue)">Nordwind</h3><table id="b0"></table></div><div><h3 style="color:var(--orange)">Glutsand</h3><table id="b1"></table></div></div></div>
+
+<div class="ov" id="pause"><div class="card">
+  <h2>Pause</h2>
+  <p style="margin:0 0 6px;opacity:.85">Das Spiel läuft im Hintergrund weiter.</p>
+  <div id="invite" style="display:none">
+    <label for="invlink">Einladungslink für Mitspieler</label>
+    <div class="link"><input id="invlink" type="text" readonly><button id="copy2">Kopieren</button></div>
+  </div>
+  <div id="lvl2" class="lvl"></div>
+  <div id="lo2" class="lo"></div>
+  <label for="sens2">Maus-Empfindlichkeit</label>
+  <input id="sens2" type="range" min="0.1" max="3" step="0.05" value="1">
+  <div class="row" style="margin-top:18px"><button class="main" id="resume">Weiterspielen</button></div>
+</div></div>
+
+<div class="ov" id="menu"><div class="mwrap">
+  <h1>ZONE ZERO</h1>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 1.1</p>
+  <label for="nm">Dein Rufname</label>
+  <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
+  <div class="row"><button class="main" id="host">Neues Spiel erstellen</button></div>
+  <label for="code">Oder einem Spiel beitreten (Raumcode)</label>
+  <div class="row"><input id="code" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="z. B. KX7P" style="text-transform:uppercase"><button id="join">Beitreten</button></div>
+  <label for="sens1">Maus-Empfindlichkeit (in der Pause mit Esc jederzeit änderbar)</label>
+  <input id="sens1" type="range" min="0.1" max="3" step="0.05" value="1">
+  <div id="status"></div>
+  <div id="lvl1" class="lvl"></div>
+  <div id="lo1" class="lo"></div>
+  <div class="help">
+    <b>WASD</b><span>Bewegen · <b>Shift</b> Sprinten · <b>Leertaste</b> Springen</span>
+    <b>Maus</b><span>Zielen · <b>Linksklick</b> Schießen · <b>Rechtsklick</b> Visier</span>
+    <b>R</b><span>Nachladen · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
+    <b>Controller</b><span>Linker Stick laufen, rechter Stick zielen, RT schießen, LT Visier, A springen, X nachladen</span>
+  </div>
+  <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.</p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
+<script src="game.js"></script>
+</body>
+</html>
