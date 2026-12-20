@@ -2039,7 +2039,7 @@ setInterval(() => { if (document.hidden) { const n = performance.now(); let left
 // ---------------------------------------------------------------- menu
 const nm = $('nm');
 $(HQ ? 'qHi' : 'qLo').classList.add('on');
-$(TOWN ? 'mBf' : 'mHf').classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · Kartendaten © OpenStreetMap-Mitwirkende' : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
+$(TOWN ? 'mBf' : 'mHf').classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · Kartendaten © OpenStreetMap-Mitwirkende · Gelände © GeoBasis-DE/LGB' : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
 for (const [id, m] of [['mBf', 'bf'], ['mHf', 'hafen']]) $(id).onclick = () => { if (m !== MAPID) { store.set('kf_map', m); location.replace(location.pathname); } };
 for (const [id, q] of [['qHi', 'high'], ['qLo', 'low']]) $(id).onclick = () => { if (q !== QUALITY) { store.set('kf_q', q); location.replace(location.pathname); } };
 if (SOFTWARE) $('status').textContent = 'Hinweis: Dein Browser nutzt gerade keine Grafikkarte, deshalb läuft das Spiel in niedriger Grafik. Für flüssiges Spiel in Chrome unter Einstellungen > System „Grafikbeschleunigung verwenden“ einschalten und Chrome neu starten.';
