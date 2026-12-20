@@ -961,6 +961,16 @@ const vm = new THREE.Group(); camera.add(vm);
   P(glove, 0.08, 0.065, 0.13, -0.01, -0.045, -0.4, 0, sphG); limb(glove, [-0.02, -0.06, -0.38], [-0.08, -0.14, -0.26], 0.065);
   limb(sleeve, [-0.08, -0.14, -0.26], [-0.2, -0.3, 0.05], 0.095);
 }
+const RIFLE_PARTS = vm.children.slice();
+const vmPistol = new THREE.Group(); vm.add(vmPistol); vmPistol.visible = false;
+{
+  const dk = M({ color: 0x1a1c1e, rough: 0.45, metal: 0.6, env: 0.3 }), poly = M({ color: 0x2a2c2e, rough: 0.8, env: 0.3 }), glove = M({ color: 0x2e2b27, rough: 0.95, env: 0.3 });
+  const P = (m, w, h, d, x, y, z, rx = 0, geo = boxGeo) => { const p = new THREE.Mesh(geo, m); p.scale.set(w, h, d); p.position.set(x, y, z); p.rotation.x = rx; vmPistol.add(p); return p; };
+  P(dk, 0.032, 0.036, 0.2, 0, 0.1, -0.12); P(poly, 0.03, 0.03, 0.17, 0, 0.072, -0.11); P(poly, 0.03, 0.11, 0.045, 0, 0.02, -0.04, 0.25);
+  P(dk, 0.006, 0.012, 0.01, 0, 0.123, -0.21); P(dk, 0.01, 0.012, 0.01, 0, 0.123, -0.03);
+  P(glove, 0.06, 0.08, 0.08, 0.006, 0.02, -0.03, 0.25, sphG); P(glove, 0.055, 0.07, 0.08, -0.02, 0.01, -0.06, 0.25, sphG);
+}
+function setVmWeapon(pistol) { for (const c of RIFLE_PARTS) c.visible = !pistol; vmPistol.visible = pistol; flash.position.z = pistol ? -0.24 : -0.8; flash.position.y = pistol ? 0.1 : 0.012; }
 const flashMat = new THREE.MeshBasicMaterial({ color: HQ ? new THREE.Color(6, 3.6, 1.4) : 0xffd27a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 const flash = new THREE.Group();
 for (let i = 0; i < 3; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), flashMat); p.rotation.z = i * 1.05; flash.add(p); }
@@ -1051,7 +1061,7 @@ function spawnEnt(e) {
   e.yaw = e.team === 0 ? -Math.PI / 2 : Math.PI / 2; e.pitch = 0;
   e.hp = 100; e.alive = true; e.prot = CFG.prot;
   if (e.rpos !== e.pos) e.rpos.copy(e.pos);
-  if (e.local) { W = wById(prog.w); PERK = pById(prog.p); e.hp = maxHp(); e.ammo = magSize(); e.reloadT = 0; vm.scale.set(0.8, 0.8, 0.8 * W.len); $('ammo').lastChild.textContent = W.name + ' · ' + W.kind; }
+  if (e.local) { W = wById(prog.w); PERK = pById(prog.p); e.hp = maxHp(); e.ammo = magSize(); e.reloadT = 0; vm.scale.set(0.8, 0.8, 0.8 * W.len); $('ammo').lastChild.textContent = W.name + ' · ' + W.kind; if (typeof resetKit === 'function') resetKit(); }
 }
 function* allEnts() { yield me; yield* ents.values(); }
 
@@ -1069,9 +1079,10 @@ function handleEvent(ev) {
     const wn = String(ev.wn || '').slice(0, 24);
     if (ev.to === me.id) applyDamage(me, dmg, String(ev.by), !!ev.hs, wn);
     else if (net.isHost) { const t = ents.get(ev.to); if (t && t.bot) applyDamage(t, dmg, String(ev.by), !!ev.hs, wn); }
+  } else if (ev.ty === 'gr' && Array.isArray(ev.p) && Array.isArray(ev.v)) { spawnNade(ev);
   } else if (ev.ty === 'kill') {
     addFeed(String(ev.bn || '?'), String(ev.vn || '?'), ev.bt === 0 || ev.bt === 1 ? ev.bt : 0, !!ev.hs);
-    if (ev.by === me.id) { me.k++; hitMarker(true); sBeep(880, 0.12, 0.15, 'triangle'); addXP(ev.hs ? 150 : 100, ev.hs ? 'Kopfschuss' : 'Abschuss'); }
+    if (ev.by === me.id) { me.k++; hitMarker(true); sBeep(880, 0.12, 0.15, 'triangle'); addXP(ev.hs ? 150 : 100, ev.hs ? 'Kopfschuss' : 'Abschuss'); dailyProgress('k'); if (ev.hs) dailyProgress('hs'); if (ev.wn === 'Granate') dailyProgress('gr'); if (ev.wn === 'Messer') dailyProgress('kn'); if (ev.wn === 'P-9 Spatz') dailyProgress('p9'); }
     if (net.isHost) {
       const k = ents.get(ev.by); if (k && k.bot) k.k++;
       if (g.ph === 'play' && (ev.bt === 0 || ev.bt === 1)) g.sc[ev.bt]++;
@@ -1091,7 +1102,7 @@ function applyDamage(e, dmg, by, hs, wn) {
       killcam = { id: by, name: nameOf(by), wn: wn || '?', hs, dist: k ? Math.round(k.rpos.distanceTo(e.pos)) : 0, hp: k ? Math.max(0, Math.ceil(k.hp)) : 0, team: k ? k.team : 1 - e.team, at: e.pos.clone() };
       showKillcam();
     }
-    pushEvent({ ty: 'kill', v: e.id, vn: e.name, by, bn: nameOf(by), bt: 1 - e.team, hs: hs ? 1 : 0 });
+    pushEvent({ ty: 'kill', v: e.id, vn: e.name, by, bn: nameOf(by), bt: 1 - e.team, hs: hs ? 1 : 0, wn: String(wn || '').slice(0, 24) });
   }
 }
 function hostGameTick(dt) {
@@ -1115,7 +1126,7 @@ function addXP(n, why) {
 }
 function showLevelUp(t) { const e = $('lvup'); e.textContent = t; e.style.display = 'block'; clearTimeout(showLevelUp.t); showLevelUp.t = setTimeout(() => { e.style.display = 'none'; }, 4500); renderLoadouts(); }
 function checkRound() {
-  if (g.ph !== lastPh) { if (g.ph === 'over' && started) { addXP(g.w === me.team ? 700 : 200, g.w === me.team ? 'Sieg' : 'Runde gespielt'); } lastPh = g.ph; }
+  if (g.ph !== lastPh) { if (g.ph === 'over' && started) { addXP(g.w === me.team ? 700 : 200, g.w === me.team ? 'Sieg' : 'Runde gespielt'); dailyProgress('play'); if (g.w === me.team) dailyProgress('win'); } lastPh = g.ph; }
   if (g.r !== localRound) { localRound = g.r; me.k = 0; me.d = 0; if (started) spawnEnt(me); }
 }
 
@@ -1147,6 +1158,7 @@ function findTarget(b) {
     if (dist > 14 && (dx * fx + dz * fz) / dist < 0.35) continue; // Sichtfeld
     d.set(e.rpos.x - o.x, e.rpos.y + 1.3 - o.y, e.rpos.z - o.z); const len = d.length(); d.divideScalar(len);
     if (worldRay(o, d, len) < len - 0.3) continue;
+    if (smokes.length && smokeBlocks(o, new THREE.Vector3(e.rpos.x, e.rpos.y + 1.3, e.rpos.z))) continue;
     best = e; bd = dist;
   }
   return best;
@@ -1227,6 +1239,11 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab') { e.preventDefault(); $('board').style.display = 'flex'; renderBoard(); }
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyM') toggleMap();
+  if (e.code === 'Digit1') switchSlot(0);
+  if (e.code === 'Digit2') switchSlot(1);
+  if (e.code === 'KeyV' || e.code === 'KeyF') knife();
+  if (e.code === 'KeyG') throwNade('f');
+  if (e.code === 'KeyT') throwNade('s');
   if (e.code === 'Space') { e.preventDefault(); inp.jump = true; }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') $('board').style.display = 'none'; });
@@ -1238,6 +1255,7 @@ cv.addEventListener('mousedown', e => {
   if (!locked) requestLock();
   if (e.button === 0) mouseFire = true; if (e.button === 2) mouseAds = true;
 });
+addEventListener('wheel', e => { if (started && me.alive) switchSlot(kit.slot ? 0 : 1); }, { passive: true });
 addEventListener('mouseup', e => { if (e.button === 0) mouseFire = false; if (e.button === 2) mouseAds = false; });
 addEventListener('mousemove', e => {
   if (!started || !me.alive) return;
@@ -1327,10 +1345,159 @@ function playerUpdate(dt) {
   physics(me, dt);
   me.fireCd -= dt;
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.ammo = magSize(); sBeep(500, 0.05, 0.08); } }
-  else if (inp.fire && (W.auto || !prevFire) && me.fireCd <= 0 && g.ph === 'play' && !sprinting) fire();
+  else if (inp.fire && (W.auto || !prevFire) && me.fireCd <= 0 && g.ph === 'play' && !sprinting && kit.swapT <= 0 && kit.knifeT <= 0) fire();
+  kit.swapT = Math.max(0, kit.swapT - dt); kit.knifeCd = Math.max(0, kit.knifeCd - dt); kit.knifeT = Math.max(0, kit.knifeT - dt);
   prevFire = inp.fire;
   recoil = Math.max(0, recoil - dt * 3);
   bob += Math.hypot(me.vel.x, me.vel.z) * dt * (me.onGround ? 1.6 : 0);
+}
+
+// ---------------------------------------------------------------- Test 3: Pistole, Messer, Granaten, Rauch
+const SIDEARM = { id: 'p9', name: 'P-9 Spatz', kind: 'Pistole', lvl: 1, dmg: 27, rate: 0.13, auto: false, mag: 12, reload: 1.4, range: 70, hip: 0.02, ads: 0.006, moveSpread: 0.015, kick: 0.022, fov: 62, speed: 1.06, len: 0.55 };
+const kit = { slot: 0, ammo: [0, 0], swapT: 0, frag: 2, smoke: 1, knifeCd: 0, knifeT: 0 };
+function resetKit() { setVmWeapon(false); kit.slot = 0; kit.ammo = [magSize(), SIDEARM.mag]; kit.swapT = 0; kit.frag = 2; kit.smoke = 1; kit.knifeCd = 0; }
+function switchSlot(s) {
+  if (!me.alive || s === kit.slot || kit.swapT > 0) return;
+  kit.ammo[kit.slot] = me.ammo; kit.slot = s;
+  W = s === 0 ? wById(prog.w) : SIDEARM; me.ammo = kit.ammo[s]; me.reloadT = 0; kit.swapT = 0.4;
+  vm.scale.set(0.8, 0.8, 0.8 * (s ? 1 : W.len)); setVmWeapon(s === 1); $('ammo').lastChild.textContent = W.name + ' · ' + W.kind; sBeep(260, 0.04, 0.05);
+}
+function knife() {
+  if (!me.alive || kit.knifeCd > 0 || g.ph !== 'play') return;
+  kit.knifeCd = 0.8; kit.knifeT = 0.3;
+  camera.getWorldPosition(fireO); dirFrom(me.yaw, me.pitch, 0, fireD);
+  const r = traceShot(fireO, fireD, me, 2.2);
+  if (r.ent) { pushEvent({ ty: 'hit', to: r.ent.id, by: me.id, dmg: 100, hs: 0, wn: 'Messer' }); hitMarker(false); puff(fireO.clone().addScaledVector(fireD, r.t), 'hit'); }
+  sBeep(180, 0.06, 0.08, 'triangle');
+}
+// Granaten (für alle sichtbar, Schaden rechnet nur der Werfer)
+const nades = [], smokes = [];
+const nadeGeo = new THREE.SphereGeometry(0.06, 10, 8), nadeMat = M({ color: 0x3c4a2c, rough: 0.6, metal: 0.3 }), smokeNadeMat = M({ color: 0x8a8a80, rough: 0.6, metal: 0.3 });
+const smokeTex = canvasTex(128, 128, (g2, w, h) => { const gr = g2.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, h); });
+const boomTex = canvasTex(128, 128, (g2, w, h) => { const gr = g2.createRadialGradient(64, 64, 2, 64, 64, 62); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.3, 'rgba(255,170,60,.9)'); gr.addColorStop(1, 'rgba(120,40,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, w, h); });
+const boomLight = new THREE.PointLight(0xffa040, 0, 18); scene.add(boomLight);
+function throwNade(kind) {
+  if (!me.alive || g.ph !== 'play' || kit.swapT > 0) return;
+  if (kind === 'f' ? kit.frag <= 0 : kit.smoke <= 0) return;
+  if (kind === 'f') kit.frag--; else kit.smoke--;
+  camera.getWorldPosition(fireO); dirFrom(me.yaw, me.pitch + 0.12, 0, fireD);
+  const p = fireO.clone().addScaledVector(fireD, 0.5), v = fireD.clone().multiplyScalar(17); v.x += me.vel.x * 0.5; v.z += me.vel.z * 0.5;
+  pushEvent({ ty: 'gr', k: kind, by: me.id, t: me.team, p: [r2(p.x), r2(p.y), r2(p.z)], v: [r2(v.x), r2(v.y), r2(v.z)] });
+  kit.knifeT = 0.25; sBeep(320, 0.05, 0.06, 'triangle');
+}
+function spawnNade(ev) {
+  const p = new THREE.Vector3(+ev.p[0] || 0, +ev.p[1] || 1, +ev.p[2] || 0), v = new THREE.Vector3(clamp(+ev.v[0] || 0, -30, 30), clamp(+ev.v[1] || 0, -30, 30), clamp(+ev.v[2] || 0, -30, 30));
+  const m = new THREE.Mesh(nadeGeo, ev.k === 's' ? smokeNadeMat : nadeMat); m.position.copy(p); m.castShadow = SHADOWS; scene.add(m);
+  nades.push({ m, p, v, t: ev.k === 's' ? 1.6 : 2.4, k: ev.k, mine: ev.by === me.id, by: String(ev.by), team: ev.t });
+}
+function solidAt(p) { for (const b of near(p.x - 0.2, p.z - 0.2, p.x + 0.2, p.z + 0.2)) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.min.y && p.y < b.max.y) return true; return false; }
+function updateNades(dt) {
+  for (let i = nades.length - 1; i >= 0; i--) {
+    const n = nades[i]; n.t -= dt; n.v.y -= GRAV * dt;
+    for (const ax of ['x', 'y', 'z']) {
+      const old = n.p[ax]; n.p[ax] += n.v[ax] * dt;
+      if (n.p.y < 0.06) { n.p.y = 0.06; if (ax === 'y') { n.v.y *= -0.35; n.v.x *= 0.7; n.v.z *= 0.7; } }
+      else if (solidAt(n.p)) { n.p[ax] = old; n.v[ax] *= -0.4; }
+    }
+    if (n.p.y <= 0.061) { const f = Math.max(0, 1 - 4 * dt); n.v.x *= f; n.v.z *= f; }
+    n.m.position.copy(n.p);
+    if (n.t <= 0) { scene.remove(n.m); nades.splice(i, 1); detonate(n); }
+  }
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const s = smokes[i]; s.t -= dt; const a = s.t < 3 ? s.t / 3 : 1, grow = Math.min(1, (14 - s.t) / 2);
+    s.r = 5.5 * grow;
+    for (const sp of s.sp) { sp.s.material.opacity = 0.85 * a; sp.s.scale.setScalar(sp.sz * (0.4 + 0.6 * grow)); sp.s.position.y += dt * 0.05; }
+    if (s.t <= 0) { for (const sp of s.sp) scene.remove(sp.s); smokes.splice(i, 1); }
+  }
+  boomLight.intensity = Math.max(0, boomLight.intensity - dt * 40);
+}
+function detonate(n) {
+  if (n.k === 's') {
+    const sp = [];
+    for (let i = 0; i < 16; i++) {
+      const mat = new THREE.SpriteMaterial({ map: smokeTex, color: col(0xc8c8c4), transparent: true, depthWrite: false, opacity: 0 });
+      const s = new THREE.Sprite(mat); const a = Math.random() * 6.28, r = Math.random() * 3.2;
+      s.position.set(n.p.x + Math.cos(a) * r, 0.8 + Math.random() * 2.4, n.p.z + Math.sin(a) * r); scene.add(s);
+      sp.push({ s, sz: 4 + Math.random() * 3 });
+    }
+    smokes.push({ c: n.p.clone().setY(1.5), r: 0, t: 14, sp });
+    sBeep(90, 0.4, 0.12, 'sawtooth'); return;
+  }
+  // Splittergranate
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: boomTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: HQ ? new THREE.Color(4, 3, 2) : 0xffffff }));
+  s.position.copy(n.p).setY(n.p.y + 0.6); s.scale.setScalar(5); scene.add(s);
+  let life = 0.35; const fade = () => { life -= 0.016; s.material.opacity = Math.max(0, life / 0.35); s.scale.setScalar(5 + (0.35 - life) * 12); if (life > 0) requestAnimationFrame(fade); else scene.remove(s); }; fade();
+  boomLight.position.copy(n.p).setY(1.2); boomLight.intensity = 12;
+  for (let i = 0; i < 6; i++) puff(n.p.clone().add(new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.2, 1.5), rnd(-1.5, 1.5))), 'dust');
+  sBoom(n.p);
+  if (!n.mine) return;
+  const o = n.p.clone().setY(n.p.y + 0.3), d = new THREE.Vector3();
+  for (const e of allEnts()) {
+    if (!e.alive || (e.team === me.team && e !== me)) continue;
+    const c = (e.rpos || e.pos), dist = Math.hypot(c.x - o.x, c.y + 1 - o.y, c.z - o.z);
+    if (dist > 7.5) continue;
+    d.set(c.x - o.x, c.y + 1 - o.y, c.z - o.z).normalize();
+    if (worldRay(o, d, dist) < dist - 0.4) continue;
+    const dmg = Math.round(clamp(130 * (1 - dist / 7.5), 0, 100) * (e === me ? 0.5 : 1));
+    if (dmg > 0) pushEvent({ ty: 'hit', to: e.id, by: me.id, dmg, hs: 0, wn: 'Granate' });
+  }
+}
+function sBoom(p) {
+  if (!AC) return; const t = AC.currentTime, dist = camera.position.distanceTo(p), vol = clamp(1 - dist / 120, 0.05, 1) * 0.5;
+  const b = AC.createBuffer(1, AC.sampleRate * 0.8, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
+  const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
+  const gn = AC.createGain(); gn.gain.value = vol; s.connect(f); f.connect(gn); gn.connect(master || AC.destination); s.start(t);
+}
+// Rauch versperrt Bots die Sicht
+function smokeBlocks(a, b) {
+  for (const s of smokes) {
+    if (s.r < 1) continue;
+    const ab = b.clone().sub(a), t = clamp(s.c.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1), q = a.clone().addScaledVector(ab, t);
+    if (q.distanceTo(s.c) < s.r) return true;
+  }
+  return false;
+}
+// ---------------------------------------------------------------- Tägliche Aufträge
+const DAILY_T = [
+  { id: 'k', txt: n => `${n} Abschüsse`, n: [10, 15, 20], xp: 400 },
+  { id: 'hs', txt: n => `${n} Kopfschüsse`, n: [3, 5], xp: 450 },
+  { id: 'gr', txt: n => `${n} Abschuss mit Granate`, n: [1, 2], xp: 500 },
+  { id: 'kn', txt: n => `${n} Abschuss mit dem Messer`, n: [1], xp: 500 },
+  { id: 'p9', txt: n => `${n} Abschüsse mit der Pistole`, n: [3, 5], xp: 450 },
+  { id: 'win', txt: n => `${n} Runde gewinnen`, n: [1], xp: 600 },
+  { id: 'play', txt: n => `${n} Runden spielen`, n: [2, 3], xp: 350 }
+];
+function today() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+let daily = (() => { try { return JSON.parse(store.get('kf_daily') || 'null'); } catch (e) { return null; } })();
+function ensureDaily() {
+  if (daily && daily.d === today() && Array.isArray(daily.q)) return;
+  let s = 0; for (const c of today()) s = (s * 31 + c.charCodeAt(0)) % 100000;
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280, pool = DAILY_T.slice(), q = [];
+  while (q.length < 3) { const t = pool.splice((r() * pool.length) | 0, 1)[0]; q.push({ id: t.id, n: t.n[(r() * t.n.length) | 0], c: 0, done: false }); }
+  daily = { d: today(), q }; store.set('kf_daily', JSON.stringify(daily));
+}
+function dailyProgress(id, add = 1) {
+  ensureDaily();
+  for (const q of daily.q) if (q.id === id && !q.done) {
+    q.c = Math.min(q.n, q.c + add);
+    if (q.c >= q.n) { q.done = true; const t = DAILY_T.find(x => x.id === id); addXP(t.xp, 'Auftrag: ' + t.txt(q.n)); }
+  }
+  store.set('kf_daily', JSON.stringify(daily)); renderDaily();
+}
+function renderDaily() {
+  ensureDaily();
+  for (const id of ['daily1', 'daily2']) {
+    const el = $(id); if (!el) continue; el.textContent = '';
+    const h = document.createElement('h4'); h.textContent = 'Tägliche Aufträge'; el.append(h);
+    for (const q of daily.q) {
+      const t = DAILY_T.find(x => x.id === q.id), row = document.createElement('div'); row.className = 'dq' + (q.done ? ' done' : '');
+      const a = document.createElement('span'); a.textContent = (q.done ? '✓ ' : '') + t.txt(q.n);
+      const b = document.createElement('span'); b.textContent = `${q.c}/${q.n} · ${t.xp} EP`;
+      const bar = document.createElement('i'); bar.style.width = (q.c / q.n * 100) + '%';
+      row.append(a, b, bar); el.append(row);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- networking (PeerJS, Host = Ersteller)
@@ -1617,7 +1784,7 @@ function updateHud(dt) {
   $('tag').textContent = `Du spielst für ${TEAMS[me.team].name} · Ziel: ${CFG.limit} Abschüsse`;
   $('hp').firstChild.nodeValue = Math.ceil(me.hp);
   $('hpbar').firstChild.style.width = (me.hp / maxHp() * 100) + '%';
-  $('ammo').firstChild.nodeValue = (me.reloadT > 0 ? '··' : me.ammo) + ' '; $('ammo').children[0].textContent = '/ ' + magSize();
+  $('ammo').firstChild.nodeValue = (me.reloadT > 0 ? '··' : me.ammo) + ' '; $('ammo').children[0].textContent = '/ ' + magSize(); $('nades').textContent = `Granate G ×${kit.frag} · Rauch T ×${kit.smoke} · 1/2 Waffe · V Messer`;
   let msg = '';
   if (g.ph === 'over') {
     $('banner').style.display = 'block';
@@ -1685,6 +1852,8 @@ function updateCamera(dt) {
   const bobA = (1 - adsK * 0.85);
   vm.position.x += Math.sin(bob * 2) * 0.012 * bobA; vm.position.y += Math.abs(Math.cos(bob * 2)) * 0.012 * bobA - (me.reloadT > 0 ? 0.12 : 0);
   vm.position.z += vmKick * 0.05; vm.rotation.x = vmKick * 0.06 + (me.reloadT > 0 ? -0.5 : 0);
+  if (kit.swapT > 0) vm.position.y -= kit.swapT * 0.5;
+  vm.rotation.z = kit.knifeT > 0 ? Math.sin(kit.knifeT / 0.3 * Math.PI) * 0.9 : 0; if (kit.knifeT > 0) vm.position.x -= Math.sin(kit.knifeT / 0.3 * Math.PI) * 0.12;
   flashT -= dt; flash.visible = flashT > 0; flashLight.intensity = flashT > 0 ? 2.2 : 0;
   sun.position.set(camera.position.x + SUN_DIR.x * 90, SUN_DIR.y * 90, camera.position.z + SUN_DIR.z * 90); sun.target.position.set(camera.position.x, 0, camera.position.z);
 }
@@ -1728,7 +1897,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = step(now);
   renderEnts(dt);
-  updateFx(dt);
+  updateFx(dt); updateNades(dt);
   updateCamera(dt);
   if (composer) { finalPass.uniforms.time.value = (now % 10000) * 0.001; finalPass.uniforms.hurt.value = started && me.alive ? clamp(1 - me.hp / maxHp(), 0, 1) * 0.6 : 0; composer.render(dt); }
   else renderer.render(scene, camera);
@@ -1831,6 +2000,6 @@ function renderLoadouts() {
     for (const p of PERKS) card(p, prog.p === p.id, p.desc, () => { prog.p = p.id; });
   }
 }
-renderLoadouts();
-window.__kf = { me, ents, g, net, prog, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
+renderLoadouts(); renderDaily();
+window.__kf = { me, ents, g, net, prog, nades, smokes, kit, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
 })();

@@ -117,6 +117,12 @@ label{display:block;font-size:15px;opacity:.8;margin:14px 0 4px}
 input[type=range]{width:100%;accent-color:var(--orange)}
 
 /* Militär-Look (Test 2.1) */
+#nades{position:absolute;right:20px;bottom:86px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;text-shadow:0 1px 3px #000}
+.daily{margin-top:14px}
+.daily h4{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.1em;opacity:.8;font-weight:600}
+.dq{position:relative;display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:4px 8px;margin-bottom:3px;background:rgba(14,20,24,.7);border-left:2px solid var(--orange);overflow:hidden}
+.dq i{position:absolute;left:0;bottom:0;height:2px;background:var(--orange)}
+.dq.done{opacity:.6;border-left-color:#5c5}
 button{border-radius:2px;text-transform:uppercase;letter-spacing:.06em;font-size:17px}
 button.main{font-size:19px;box-shadow:0 0 0 1px rgba(255,255,255,.15) inset}
 input[type=text]{border-radius:2px;background:rgba(6,10,13,.75);border-color:rgba(255,255,255,.14)}
@@ -164,6 +170,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
   <div id="feed"></div>
   <div id="hp">100<small>Gesundheit</small><div id="hpbar"><i></i></div></div>
   <div id="ammo">30 <small>/ 30</small><span>VK-7 · Sturmgewehr</span></div>
+  <div id="nades"></div>
   <div id="msg"></div>
   <div id="xp"></div>
   <div id="lvup"></div>
@@ -179,6 +186,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
     <label for="invlink">Einladungslink für Mitspieler</label>
     <div class="link"><input id="invlink" type="text" readonly><button id="copy2">Kopieren</button></div>
   </div>
+  <div id="daily2" class="daily"></div>
   <div id="lvl2" class="lvl"></div>
   <div id="lo2" class="lo"></div>
   <label for="sens2">Maus-Empfindlichkeit</label>
@@ -196,7 +204,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 
 <div class="ov" id="menu"><div class="mwrap">
   <h1>ZONE ZERO</h1>
-  <p class="sub">Team-Deathmatch 5 gegen 5 · <span id="mapSub">Karte</span> · Test 2.3</p>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · <span id="mapSub">Karte</span> · Test 3</p>
   <label for="nm">Dein Rufname</label>
   <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
   <div class="row"><button class="main" id="host">Spiel mit Freunden erstellen</button><button id="solo">Allein gegen Bots</button></div>
@@ -209,11 +217,13 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
   <label>Grafik</label>
   <div class="row qrow"><button id="qHi">Hoch (schöner)</button><button id="qLo">Niedrig (schneller)</button></div>
   <div id="status"></div>
+  <div id="daily1" class="daily"></div>
   <div id="lvl1" class="lvl"></div>
   <div id="lo1" class="lo"></div>
   <div class="help">
     <b>WASD</b><span>Bewegen · <b>Shift</b> Sprinten · <b>Leertaste</b> Springen</span>
     <b>Maus</b><span>Zielen · <b>Linksklick</b> Schießen · <b>Rechtsklick</b> Visier</span>
+    <b>1 / 2</b><span>Hauptwaffe / Pistole (auch Mausrad) · <b>V</b> Messer · <b>G</b> Granate · <b>T</b> Rauch</span>
     <b>R</b><span>Nachladen · <b>M</b> Karte · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
     <b>Controller</b><span>Linker Stick laufen, rechter Stick zielen, RT schießen, LT Visier, A springen, X nachladen</span>
   </div>
@@ -235,6 +245,6 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
 <script src="maps/badfreienwalde.js?v=2"></script>
-<script src="game.js?v=9"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>
