@@ -14,3 +14,8 @@ Eigenes Team-Shooter-Spiel im Browser (Prototyp). Team-Deathmatch 5 gegen 5 auf 
 - `index.html`, `game.js`: das ganze Spiel (Three.js r128, PeerJS 1.5.5)
 - `vendor/`: lokale Kopien der Bibliotheken als Ersatz, falls das CDN nicht lädt
 - Lokal testen mit eigenem PeerJS-Server: `?peerhost=127.0.0.1&peerport=9000`
+
+## Quellen und Lizenzen
+- Karte **Bad Freienwalde**: Kartendaten © OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License (ODbL), https://www.openstreetmap.org/copyright. Die umgewandelten Kartendaten in `maps/badfreienwalde.js` stehen ebenfalls unter der ODbL.
+- Soldaten-Figur und Animationen (`models/soldier.glb`): aus den three.js-Beispielen, ursprünglich von mixamo.com.
+- Three.js-Erweiterungen in `vendor/fx/` (MIT-Lizenz, three.js-Autoren).

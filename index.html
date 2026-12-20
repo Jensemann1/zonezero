@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>ZONE ZERO</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="ZONE ZERO: originaler Team-Shooter im Browser. Team-Deathmatch 5 gegen 5 auf der Karte Hafen 04, mit Bots und Online-Mehrspieler per Raumcode.">
+<meta name="description" content="ZONE ZERO: originaler Team-Shooter im Browser. Team-Deathmatch 5 gegen 5 auf echten Karten (Bad Freienwalde aus OpenStreetMap) und Hafen 04, mit Bots und Online-Mehrspieler per Raumcode.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;800&display=swap" rel="stylesheet">
 <style>
@@ -157,7 +157,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
   <canvas id="mini" width="204" height="164"></canvas>
   <div id="squad"></div>
   <canvas id="compass" width="480" height="30"></canvas>
-  <div id="bigwrap"><div><canvas id="bigmap" width="816" height="656"></canvas><p>Karte: Hafen 04 · M zum Schließen</p></div></div>
+  <div id="bigwrap"><div><canvas id="bigmap" width="816" height="656"></canvas><p><span id="mapName">Karte</span> · M zum Schließen</p></div></div>
   <div id="kc"><small>Ausgeschaltet von</small><b id="kcN"></b><span id="kcW"></span><em id="kcT"></em></div>
   <div id="score"><div id="s0">0</div><div id="timer">8:00</div><div id="s1">0</div></div>
   <div id="tag"></div>
@@ -196,7 +196,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 
 <div class="ov" id="menu"><div class="mwrap">
   <h1>ZONE ZERO</h1>
-  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 2.1 · Neue Grafik</p>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · <span id="mapSub">Karte</span> · Test 2.2</p>
   <label for="nm">Dein Rufname</label>
   <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
   <div class="row"><button class="main" id="host">Spiel mit Freunden erstellen</button><button id="solo">Allein gegen Bots</button></div>
@@ -204,6 +204,8 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
   <div class="row"><input id="code" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="z. B. KX7P" style="text-transform:uppercase"><button id="join">Beitreten</button></div>
   <label for="sens1">Maus-Empfindlichkeit (in der Pause mit Esc jederzeit änderbar)</label>
   <input id="sens1" type="range" min="0.1" max="3" step="0.05" value="1">
+  <label>Karte</label>
+  <div class="row qrow"><button id="mBf">Bad Freienwalde (echt)</button><button id="mHf">Hafen 04</button></div>
   <label>Grafik</label>
   <div class="row qrow"><button id="qHi">Hoch (schöner)</button><button id="qLo">Niedrig (schneller)</button></div>
   <div id="status"></div>
@@ -215,7 +217,7 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
     <b>R</b><span>Nachladen · <b>M</b> Karte · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
     <b>Controller</b><span>Linker Stick laufen, rechter Stick zielen, RT schießen, LT Visier, A springen, X nachladen</span>
   </div>
-  <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.</p>
+  <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.<br>Karte Bad Freienwalde: Kartendaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap-Mitwirkende</a> (ODbL).</p>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -227,8 +229,11 @@ label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
 <script src="vendor/fx/ShaderPass.js"></script>
 <script src="vendor/fx/UnrealBloomPass.js"></script>
 <script src="vendor/fx/Sky.js"></script>
+<script src="vendor/fx/GLTFLoader.js"></script>
+<script src="vendor/fx/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
-<script src="game.js?v=7"></script>
+<script src="maps/badfreienwalde.js?v=1"></script>
+<script src="game.js?v=8"></script>
 </body>
 </html>
