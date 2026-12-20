@@ -101,7 +101,7 @@ if (FX) {
   composer = new THREE.EffectComposer(renderer, rt);
   composer.setPixelRatio(renderScale); composer.setSize(innerWidth, innerHeight);
   composer.addPass(new THREE.RenderPass(scene, camera));
-  composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.92));
+  composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.2, 0.5, 1.15));
   finalPass = new THREE.ShaderPass({
     uniforms: { tDiffuse: { value: null }, time: { value: 0 }, exposure: { value: 0.88 }, hurt: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -427,11 +427,26 @@ function buildTown(T) {
       p[k * 3] = x; p[k * 3 + 1] = HG.h[j * st * HG.nx + i * st]; p[k * 3 + 2] = z; uv[k * 2] = x * 0.5; uv[k * 2 + 1] = -z * 0.5;
       if (i < nx - 1 && j < nz - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
     }
+    // Luftbild (amtlich, 20 cm) als Grundboden, wo die Karte eins hat; aus der Nähe mit feiner Bodenstruktur
+    const AIR = { bf: { f: 'tex/bf_luftbild.jpg', x0: -350, z0: -420, x1: 350, z1: 420 } }[MAPID];
+    let gMat = matPave;
+    if (AIR) {
+      for (let k = 0; k < nx * nz; k++) { uv[k * 2] = (p[k * 3] - AIR.x0) / (AIR.x1 - AIR.x0); uv[k * 2 + 1] = 1 - (p[k * 3 + 2] - AIR.z0) / (AIR.z1 - AIR.z0); }
+      const at = TL.load(AIR.f); at.anisotropy = renderer.capabilities.getMaxAnisotropy(); if (HQ) at.encoding = THREE.sRGBEncoding;
+      gMat = M({ color: 0xffffff, map: at, rough: 0.95 }); gMat.polygonOffset = true; gMat.polygonOffsetFactor = 1;
+      const dt = TL.load('tex/detail_ground.jpg'); dt.wrapS = dt.wrapT = THREE.RepeatWrapping;
+      gMat.onBeforeCompile = sh => {
+        sh.uniforms.detailMap = { value: dt };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvDUv = position.xz * 0.45;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D detailMap; varying vec2 vDUv;')
+          .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 0.35 + 1.3 * texture2D(detailMap, vDUv).r * (0.75 + 0.25 * texture2D(detailMap, vDUv * 0.13).r);');
+      };
+    }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    const ground = new THREE.Mesh(g, matPave); ground.receiveShadow = SHADOWS; scene.add(ground);
+    const ground = new THREE.Mesh(g, gMat); ground.receiveShadow = SHADOWS; scene.add(ground);
     // weit außen flacher Rand auf mittlerer Randhöhe, damit der Horizont nicht leer ist
-    const rim = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), matPave); rim.rotation.x = -Math.PI / 2; let mn = 1e9; for (const v of HG.h) if (v < mn) mn = v; rim.position.y = mn - 0.5; scene.add(rim);
+    const rim = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), AIR ? M({ color: 0x6f7560, rough: 1 }) : matPave); rim.rotation.x = -Math.PI / 2; let mn = 1e9; for (const v of HG.h) if (v < mn) mn = v; rim.position.y = mn - 0.5; scene.add(rim);
   } else {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), matPave);
     const gu = ground.geometry.attributes.uv; for (let i = 0; i < gu.count; i++) gu.setXY(i, gu.getX(i) * 800, gu.getY(i) * 800);
@@ -1231,7 +1246,7 @@ function loadSkyHDR() {
     scene.background = cube.texture; if (sky) sky.visible = false;
     pm.dispose();
     sun.color.copy(col(0xfff0dc)); sun.intensity = 3.0; hemi.intensity = 0.3;
-    scene.fog.color.copy(col(0xc4ccd4)); scene.fog.density = MAPID === 'alex' ? 0.0021 : TOWN ? 0.0032 : 0.005;
+    scene.fog.color.copy(col(0xc4ccd4)); scene.fog.density = MAPID === 'alex' ? 0.0013 : TOWN ? 0.0024 : 0.005;
   });
 }
 // ---------------------------------------------------------------- Straßenmöbel und Autos (Poly Haven CC0, instanziert)
