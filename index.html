@@ -115,6 +115,34 @@ label{display:block;font-size:15px;opacity:.8;margin:14px 0 4px}
 .link input{font-size:15px}
 .link button{flex:none}
 input[type=range]{width:100%;accent-color:var(--orange)}
+
+/* Militär-Look (Test 2.1) */
+button{border-radius:2px;text-transform:uppercase;letter-spacing:.06em;font-size:17px}
+button.main{font-size:19px;box-shadow:0 0 0 1px rgba(255,255,255,.15) inset}
+input[type=text]{border-radius:2px;background:rgba(6,10,13,.75);border-color:rgba(255,255,255,.14)}
+#menu{background:linear-gradient(90deg,rgba(6,9,11,.9) 0,rgba(6,9,11,.62) 42%,rgba(6,9,11,0) 75%)}
+h1{letter-spacing:.04em;font-style:normal;text-shadow:0 4px 30px rgba(0,0,0,.6)}
+h1:after{content:"";display:block;width:90px;height:4px;background:var(--orange);margin-top:10px}
+.sub{text-transform:uppercase;letter-spacing:.12em;font-size:16px}
+label{text-transform:uppercase;letter-spacing:.1em;font-size:13px}
+.lo button{border-radius:2px;text-transform:none;letter-spacing:0;background:rgba(14,20,24,.8);border-color:rgba(255,255,255,.1)}
+#lobby .card,#pause .card,#board .card{border-radius:3px;border:1px solid rgba(255,255,255,.08);background:rgba(10,14,17,.82);backdrop-filter:blur(8px)}
+#score{font-size:24px;letter-spacing:.04em}
+#score div{padding:1px 16px}
+#s0{background:linear-gradient(180deg,rgba(60,110,220,.85),rgba(30,70,170,.85));border-radius:2px 0 0 2px}
+#s1{background:linear-gradient(180deg,rgba(240,120,40,.9),rgba(190,80,15,.9));border-radius:0 2px 2px 0}
+#timer{background:rgba(8,12,15,.78);letter-spacing:.06em}
+#feed div{border-radius:2px;background:rgba(8,12,15,.6);border-left:2px solid var(--orange);font-size:15px}
+.sq{border-radius:2px;background:rgba(8,12,15,.5)}
+#hp,#ammo{font-size:40px;letter-spacing:.02em}
+#hp small,#ammo span{text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+#hpbar{height:6px;border-radius:0;background:rgba(255,255,255,.15);transform:skewX(-20deg)}
+#ammo{padding-right:14px;border-right:3px solid rgba(255,255,255,.6)}
+#hp{padding-left:14px;border-left:3px solid rgba(255,255,255,.6)}
+#kc{border-radius:3px;border:1px solid rgba(255,255,255,.1);border-top:3px solid #ff4b3a}
+#mini{border-radius:2px;border:1px solid rgba(255,255,255,.18)}
+#net{border-radius:2px}
+.qrow button.on{outline:2px solid var(--orange);outline-offset:-2px}
 </style>
 </head>
 <body>
@@ -168,7 +196,7 @@ input[type=range]{width:100%;accent-color:var(--orange)}
 
 <div class="ov" id="menu"><div class="mwrap">
   <h1>ZONE ZERO</h1>
-  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 2</p>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 2.1 · Neue Grafik</p>
   <label for="nm">Dein Rufname</label>
   <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
   <div class="row"><button class="main" id="host">Spiel mit Freunden erstellen</button><button id="solo">Allein gegen Bots</button></div>
@@ -176,6 +204,8 @@ input[type=range]{width:100%;accent-color:var(--orange)}
   <div class="row"><input id="code" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="z. B. KX7P" style="text-transform:uppercase"><button id="join">Beitreten</button></div>
   <label for="sens1">Maus-Empfindlichkeit (in der Pause mit Esc jederzeit änderbar)</label>
   <input id="sens1" type="range" min="0.1" max="3" step="0.05" value="1">
+  <label>Grafik</label>
+  <div class="row qrow"><button id="qHi">Hoch (schöner)</button><button id="qLo">Niedrig (schneller)</button></div>
   <div id="status"></div>
   <div id="lvl1" class="lvl"></div>
   <div id="lo1" class="lo"></div>
@@ -190,8 +220,15 @@ input[type=range]{width:100%;accent-color:var(--orange)}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="vendor/fx/CopyShader.js"></script>
+<script src="vendor/fx/LuminosityHighPassShader.js"></script>
+<script src="vendor/fx/EffectComposer.js"></script>
+<script src="vendor/fx/RenderPass.js"></script>
+<script src="vendor/fx/ShaderPass.js"></script>
+<script src="vendor/fx/UnrealBloomPass.js"></script>
+<script src="vendor/fx/Sky.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
-<script src="game.js?v=6"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>
