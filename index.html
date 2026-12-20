@@ -66,6 +66,9 @@ input[type=text]{background:#0b141c;border:1px solid #33475a;border-radius:6px;p
 .teams h3{margin:0 0 6px;font-size:22px}
 .teams .sq{margin-bottom:4px;font-size:17px;padding:6px 8px}
 .free{opacity:.6;font-size:15px;padding:4px 8px}
+#bigwrap{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;background:rgba(5,10,15,.45)}
+#bigwrap canvas{display:block;width:min(816px,92vw,calc(80vh*1.244));height:auto;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+#bigwrap p{text-align:center;margin:6px 0 0;font-size:16px;text-shadow:0 1px 3px #000}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.75));opacity:0}
 #score{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;font-weight:800;font-size:26px;text-shadow:0 1px 3px #000}
 #score div{padding:2px 14px;min-width:70px;text-align:center}
@@ -126,6 +129,7 @@ input[type=range]{width:100%;accent-color:var(--orange)}
   <canvas id="mini" width="204" height="164"></canvas>
   <div id="squad"></div>
   <canvas id="compass" width="480" height="30"></canvas>
+  <div id="bigwrap"><div><canvas id="bigmap" width="816" height="656"></canvas><p>Karte: Hafen 04 · M zum Schließen</p></div></div>
   <div id="kc"><small>Ausgeschaltet von</small><b id="kcN"></b><span id="kcW"></span><em id="kcT"></em></div>
   <div id="score"><div id="s0">0</div><div id="timer">8:00</div><div id="s1">0</div></div>
   <div id="tag"></div>
@@ -178,7 +182,7 @@ input[type=range]{width:100%;accent-color:var(--orange)}
   <div class="help">
     <b>WASD</b><span>Bewegen · <b>Shift</b> Sprinten · <b>Leertaste</b> Springen</span>
     <b>Maus</b><span>Zielen · <b>Linksklick</b> Schießen · <b>Rechtsklick</b> Visier</span>
-    <b>R</b><span>Nachladen · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
+    <b>R</b><span>Nachladen · <b>M</b> Karte · <b>Tab</b> Punktestand · <b>Esc</b> Pause und Einladungslink</span>
     <b>Controller</b><span>Linker Stick laufen, rechter Stick zielen, RT schießen, LT Visier, A springen, X nachladen</span>
   </div>
   <p class="legal">Ein eigenes Spiel, Prototyp. Bots füllen leere Plätze auf.</p>
@@ -188,6 +192,6 @@ input[type=range]{width:100%;accent-color:var(--orange)}
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

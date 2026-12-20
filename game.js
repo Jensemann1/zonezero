@@ -542,6 +542,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Tab') { e.preventDefault(); $('board').style.display = 'flex'; renderBoard(); }
   if (e.code === 'KeyR') startReload();
+  if (e.code === 'KeyM') toggleMap();
   if (e.code === 'Space') { e.preventDefault(); inp.jump = true; }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') $('board').style.display = 'none'; });
@@ -582,6 +583,7 @@ function pollPad(dt) {
   const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4));
   if (b(0) && !pollPad.a) inp.jump = true; pollPad.a = b(0);
   if (b(2)) startReload();
+  if (b(8) && !pollPad.m) toggleMap(); pollPad.m = b(8);
   if (b(9) && !pollPad.s) { if (paused) { setPause(false); } else if (started) setPause(true); } pollPad.s = b(9);
   return { fire: b(7), ads: b(6), sprint: b(10) };
 }
@@ -809,36 +811,43 @@ function renderBoard() {
 }
 let hudT = 0;
 // ---------------------------------------------------------------- Minikarte, Kompass, Trupp
-const MM = { w: 204, h: 164, x0: -51, z0: -41, sx: 2, sz: 2 };
-const mmBase = document.createElement('canvas'); mmBase.width = MM.w; mmBase.height = MM.h;
-{
-  const c = mmBase.getContext('2d'); c.fillStyle = 'rgba(20,30,40,.85)'; c.fillRect(0, 0, MM.w, MM.h);
-  c.fillStyle = 'rgba(59,123,255,.25)'; c.fillRect((-50 - MM.x0) * MM.sx, 0, 9 * MM.sx, MM.h);
-  c.fillStyle = 'rgba(255,122,26,.25)'; c.fillRect((41 - MM.x0) * MM.sx, 0, 9 * MM.sx, MM.h);
+const MAPW = 102, MAPH = 82, MX0 = -51, MZ0 = -41;
+function makeBase(k) {
+  const c0 = document.createElement('canvas'); c0.width = MAPW * k; c0.height = MAPH * k; const c = c0.getContext('2d');
+  c.fillStyle = 'rgba(20,30,40,.9)'; c.fillRect(0, 0, c0.width, c0.height);
+  c.fillStyle = 'rgba(59,123,255,.25)'; c.fillRect((-50 - MX0) * k, 0, 9 * k, c0.height);
+  c.fillStyle = 'rgba(255,122,26,.25)'; c.fillRect((41 - MX0) * k, 0, 9 * k, c0.height);
+  c.fillStyle = 'rgba(216,178,58,.6)'; c.fillRect((-38 - MX0) * k, (-20 - MZ0) * k, 76 * k, Math.max(1, 0.25 * k)); c.fillRect((-38 - MX0) * k, (20 - MZ0) * k, 76 * k, Math.max(1, 0.25 * k));
   for (const b of boxes) {
     if (b.max.y < 0.5) continue;
     c.fillStyle = b.kind === 'wall' ? '#8a96a0' : b.kind === 'crane' ? '#c9a02a' : b.max.y > 3 ? '#c7cfd6' : '#9aa6b0';
-    c.fillRect((b.min.x - MM.x0) * MM.sx, (b.min.z - MM.z0) * MM.sz, (b.max.x - b.min.x) * MM.sx, (b.max.z - b.min.z) * MM.sz);
+    c.fillRect((b.min.x - MX0) * k, (b.min.z - MZ0) * k, (b.max.x - b.min.x) * k, (b.max.z - b.min.z) * k);
   }
+  return c0;
 }
-const mmC = $('mini').getContext('2d');
-function mmPos(p) { return [(p.x - MM.x0) * MM.sx, (p.z - MM.z0) * MM.sz]; }
-function drawMini() {
-  mmC.drawImage(mmBase, 0, 0);
-  const now = performance.now();
+const MAPS = { mini: { k: 2, base: null, ctx: $('mini').getContext('2d') }, big: { k: 8, base: null, ctx: $('bigmap').getContext('2d') } };
+MAPS.mini.base = makeBase(2); MAPS.big.base = makeBase(8);
+function drawMap(M) {
+  const c = M.ctx, k = M.k; c.drawImage(M.base, 0, 0);
+  const now = performance.now(), pos = p => [(p.x - MX0) * k, (p.z - MZ0) * k];
+  c.font = '600 ' + Math.max(11, k * 1.8) + 'px "Saira Condensed",sans-serif'; c.textAlign = 'center';
   for (const e of ents.values()) {
     if (e.lobby || !e.alive) continue;
     const friend = e.team === me.team;
     if (!friend && !(e.lastShotT && now - e.lastShotT < 1500)) continue;
-    const [x, y] = mmPos(e.rpos);
-    mmC.fillStyle = friend ? TEAMS[e.team].css : '#ff3b30';
-    mmC.beginPath(); mmC.arc(x, y, friend ? 3.5 : 4, 0, 7); mmC.fill();
+    const [x, y] = pos(e.rpos);
+    c.fillStyle = friend ? TEAMS[e.team].css : '#ff3b30';
+    c.beginPath(); c.arc(x, y, (friend ? 1.75 : 2) * Math.max(2, k * 0.6), 0, 7); c.fill();
+    if (k > 4 && friend) { c.fillStyle = '#fff'; c.fillText(e.name, x, y - k * 1.3); }
   }
-  const [x, y] = mmPos(me.pos);
-  mmC.save(); mmC.translate(x, y); mmC.rotate(-me.yaw);
-  mmC.fillStyle = '#fff'; mmC.beginPath(); mmC.moveTo(0, -7); mmC.lineTo(5, 5); mmC.lineTo(0, 2); mmC.lineTo(-5, 5); mmC.closePath(); mmC.fill();
-  mmC.restore();
+  const [x, y] = pos(me.pos), a = Math.max(1, k / 2);
+  c.save(); c.translate(x, y); c.rotate(-me.yaw);
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7 * a); c.lineTo(5 * a, 5 * a); c.lineTo(0, 2 * a); c.lineTo(-5 * a, 5 * a); c.closePath(); c.fill();
+  c.restore();
 }
+let bigOpen = false;
+function toggleMap(on) { bigOpen = on === undefined ? !bigOpen : on; $('bigwrap').style.display = bigOpen ? 'flex' : 'none'; if (bigOpen) drawMap(MAPS.big); }
+function drawMini() { drawMap(MAPS.mini); if (bigOpen) drawMap(MAPS.big); }
 const cpC = $('compass').getContext('2d');
 const CP_LABELS = { 0: 'N', 45: 'NO', 90: 'O', 135: 'SO', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
 function drawCompass() {
