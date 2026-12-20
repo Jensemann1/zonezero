@@ -513,7 +513,7 @@ function buildTown(T) {
     if (polyArea(P) < 0) P = P.reverse();
     const wc = tmpC.set(PLASTER[b[1]]); if (HQ) wc.convertSRGBToLinear(); const wcol = wc.clone();
     const big = Math.abs(polyArea(P)) > 400, onStreet = !big && h > 6;
-    if (kind !== 1) {
+    if (kind !== 1 && kind !== 3) {
       let perim = 0;
       for (let i = 0; i < P.length; i++) {
         const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], l = Math.hypot(x1 - x0, z1 - z0);
@@ -604,6 +604,48 @@ function buildTown(T) {
   edge(-HW, -HD, HW, -HD); edge(-HW, HD, HW, HD); edge(-HW, -HD, -HW, HD); edge(HW, -HD, HW, HD);
 }
 if (TOWN) buildTown(TOWN);
+// ---------------------------------------------------------------- begehbare Häuser: gedrehte Quader (OBB)
+const OBBS = [];
+function buildInteriors(list) {
+  const plankTex = canvasTex(256, 256, (g, w, h) => {
+    for (let i = 0; i < 8; i++) { const v = 120 + ((i * 53) % 40); g.fillStyle = `rgb(${v},${v * 0.72 | 0},${v * 0.48 | 0})`; g.fillRect(0, i * 32, w, 32); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, i * 32, w, 2); const o = (i * 97) % w; g.fillRect(o, i * 32, 2, 32); }
+    for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(60,35,15,${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 30 + Math.random() * 60, 1); }
+  });
+  if (HQ) plankTex.encoding = THREE.sRGBEncoding;
+  const mats = [PM('beige_wall_001', { color: 0xe8e0d0 }), M({ color: 0xffffff, map: plankTex, rough: 0.75 }), PM('concrete_wall_008', { color: 0xb0aca4 })];
+  const buf = [[], [], []].map(() => ({ p: [], n: [], u: [], i: [] }));
+  for (const q of list) {
+    const [cx, cz, hx, hz, ux, uz, y0, y1, m] = q;
+    const vx = -uz, vz = ux; // lokale z-Achse
+    const ob = { o: 1, cx, cz, hx, hz, ux, uz, min: new THREE.Vector3(), max: new THREE.Vector3(), kind: 'ob', st: 0 };
+    const ex = Math.abs(ux) * hx + Math.abs(vx) * hz, ez = Math.abs(uz) * hx + Math.abs(vz) * hz;
+    ob.min.set(cx - ex, y0, cz - ez); ob.max.set(cx + ex, y1, cz + ez); OBBS.push(ob);
+    const B = buf[m] || buf[0], W = (a, b, y) => [cx + a * ux + b * vx, y, cz + a * uz + b * vz];
+    const face = (c0, c1, c2, c3, nx, ny, nz, uw, vh) => {
+      const s = B.p.length / 3; for (const c of [c0, c1, c2, c3]) B.p.push(c[0], c[1], c[2]);
+      for (let k = 0; k < 4; k++) B.n.push(nx, ny, nz);
+      B.u.push(uw[0], vh[0], uw[1], vh[0], uw[1], vh[1], uw[0], vh[1]); B.i.push(s, s + 1, s + 2, s, s + 2, s + 3);
+    };
+    const T = m === 1 ? 2.5 : 2.2; // Texturgröße in m
+    const ua = q => q / T;
+    // Seiten +x/-x (lokal), +z/-z, oben, unten
+    face(W(hx, hz, y0), W(hx, -hz, y0), W(hx, -hz, y1), W(hx, hz, y1), ux, 0, uz, [ua(-hz), ua(hz)], [ua(y0), ua(y1)]);
+    face(W(-hx, -hz, y0), W(-hx, hz, y0), W(-hx, hz, y1), W(-hx, -hz, y1), -ux, 0, -uz, [ua(-hz), ua(hz)], [ua(y0), ua(y1)]);
+    face(W(-hx, hz, y0), W(hx, hz, y0), W(hx, hz, y1), W(-hx, hz, y1), vx, 0, vz, [ua(cx * ux + cz * uz - hx), ua(cx * ux + cz * uz + hx)], [ua(y0), ua(y1)]);
+    face(W(hx, -hz, y0), W(-hx, -hz, y0), W(-hx, -hz, y1), W(hx, -hz, y1), -vx, 0, -vz, [ua(cx * ux + cz * uz - hx), ua(cx * ux + cz * uz + hx)], [ua(y0), ua(y1)]);
+    face(W(-hx, hz, y1), W(hx, hz, y1), W(hx, -hz, y1), W(-hx, -hz, y1), 0, 1, 0, [ua(-hx), ua(hx)], [ua(-hz), ua(hz)]);
+    if (y0 > 0.01) face(W(-hx, -hz, y0), W(hx, -hz, y0), W(hx, hz, y0), W(-hx, hz, y0), 0, -1, 0, [ua(-hx), ua(hx)], [ua(-hz), ua(hz)]);
+  }
+  buf.forEach((B, k) => {
+    if (!B.i.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.setIndex(B.i);
+    if (HQ) g.setAttribute('uv2', g.attributes.uv);
+    const mesh = new THREE.Mesh(g, mats[k]); mesh.castShadow = mesh.receiveShadow = SHADOWS; scene.add(mesh);
+  });
+}
+if (TOWN && TOWN.ob) buildInteriors(TOWN.ob);
 
 // ---------------------------------------------------------------- spawns & nav
 const SPAWNS = [[], []];
@@ -611,7 +653,7 @@ if (TOWN) { SPAWNS[0] = TOWN.sp[0]; SPAWNS[1] = TOWN.sp[1]; }
 else for (let z = -20; z <= 30; z += 5) for (const x of [-46, -43]) { SPAWNS[0].push([x, z]); SPAWNS[1].push([-x, -z]); }
 // Raster-Index für schnelle Kollision (viele Hausteile auf der Stadtkarte)
 const GC = 6, GRID = new Map(); let gStamp = 1;
-for (const b of boxes) {
+for (const b of boxes.concat(OBBS)) {
   b.st = 0;
   for (let cx = Math.floor(b.min.x / GC); cx <= Math.floor(b.max.x / GC); cx++) for (let cz = Math.floor(b.min.z / GC); cz <= Math.floor(b.max.z / GC); cz++) {
     const k = cx * 4096 + cz; let a = GRID.get(k); if (!a) GRID.set(k, a = []); a.push(b);
@@ -627,7 +669,11 @@ function near(x0, z0, x1, z1) {
   return nearOut;
 }
 const tp = new THREE.Vector3();
-function hitsBox(p, b, y) { return p.x + PR > b.min.x && p.x - PR < b.max.x && p.z + PR > b.min.z && p.z - PR < b.max.z && y + PH > b.min.y && y < b.max.y; }
+function obLocal(b, x, z) { const dx = x - b.cx, dz = z - b.cz; obL.x = dx * b.ux + dz * b.uz; obL.z = -dx * b.uz + dz * b.ux; return obL; }
+const obL = { x: 0, z: 0 };
+function hitsBox(p, b, y) {
+  if (b.o) { if (!(y + PH > b.min.y && y < b.max.y)) return false; const l = obLocal(b, p.x, p.z); return Math.abs(l.x) < b.hx + PR && Math.abs(l.z) < b.hz + PR; }
+  return p.x + PR > b.min.x && p.x - PR < b.max.x && p.z + PR > b.min.z && p.z - PR < b.max.z && y + PH > b.min.y && y < b.max.y; }
 function blockedAt(x, y, z) { tp.set(x, y, z); for (const b of near(x - 1, z - 1, x + 1, z + 1)) if (hitsBox(tp, b, y)) return true; return false; }
 const NAV = TOWN ? TOWN.nav : [];
 if (!TOWN) for (let x = -46; x <= 46; x += 3) for (let z = -37; z <= 37; z += 3) {
@@ -638,12 +684,19 @@ if (!TOWN) for (let x = -46; x <= 46; x += 3) for (let z = -37; z <= 37; z += 3)
 
 // ---------------------------------------------------------------- physics & rays
 function physics(e, dt) {
+  if (OBBS.length) {
+    const n = Math.ceil(Math.max(Math.hypot(e.vel.x, e.vel.z), Math.abs(e.vel.y)) * dt / 0.12);
+    if (n > 1) { for (let i = 0; i < Math.min(n, 8); i++) physics1(e, dt / Math.min(n, 8)); return; }
+  }
+  physics1(e, dt);
+}
+function physics1(e, dt) {
   e.vel.y = Math.max(e.vel.y - GRAV * dt, -30);
   const p = e.pos;
   if (e.vel.x) {
     let nx = p.x + e.vel.x * dt;
     for (const b of near(Math.min(p.x, nx) - 1, p.z - 1, Math.max(p.x, nx) + 1, p.z + 1).slice()) {
-      tp.set(nx, p.y, p.z); if (!hitsBox(tp, b, p.y)) continue;
+      if (b.o) continue; tp.set(nx, p.y, p.z); if (!hitsBox(tp, b, p.y)) continue;
       const step = b.max.y - p.y;
       if (e.onGround && step > 0 && step <= 0.55 && !blockedAt(nx, b.max.y + 0.01, p.z)) { p.y = b.max.y + 0.001; continue; }
       nx = e.vel.x > 0 ? b.min.x - PR - 0.001 : b.max.x + PR + 0.001;
@@ -653,12 +706,21 @@ function physics(e, dt) {
   if (e.vel.z) {
     let nz = p.z + e.vel.z * dt;
     for (const b of near(p.x - 1, Math.min(p.z, nz) - 1, p.x + 1, Math.max(p.z, nz) + 1).slice()) {
-      tp.set(p.x, p.y, nz); if (!hitsBox(tp, b, p.y)) continue;
+      if (b.o) continue; tp.set(p.x, p.y, nz); if (!hitsBox(tp, b, p.y)) continue;
       const step = b.max.y - p.y;
       if (e.onGround && step > 0 && step <= 0.55 && !blockedAt(p.x, b.max.y + 0.01, nz)) { p.y = b.max.y + 0.001; continue; }
       nz = e.vel.z > 0 ? b.min.z - PR - 0.001 : b.max.z + PR + 0.001;
     }
     p.z = nz;
+  }
+  if (OBBS.length) for (const b of near(p.x - 1, p.z - 1, p.x + 1, p.z + 1).slice()) {
+    if (!b.o || !hitsBox(p, b, p.y)) continue;
+    const step = b.max.y - p.y;
+    if (e.onGround && step > 0 && step <= 0.55 && !blockedAt(p.x, b.max.y + 0.01, p.z)) { p.y = b.max.y + 0.001; continue; }
+    const l = obLocal(b, p.x, p.z); let lx = l.x, lz = l.z;
+    const px = b.hx + PR - Math.abs(lx), pz = b.hz + PR - Math.abs(lz);
+    if (px < pz) lx = Math.sign(lx || 1) * (b.hx + PR + 0.001); else lz = Math.sign(lz || 1) * (b.hz + PR + 0.001);
+    p.x = b.cx + lx * b.ux - lz * b.uz; p.z = b.cz + lx * b.uz + lz * b.ux;
   }
   let y = p.y + e.vel.y * dt; e.onGround = false;
   for (const b of near(p.x - 1, p.z - 1, p.x + 1, p.z + 1)) {
@@ -678,6 +740,13 @@ function rayBox(o, d, min, max, maxT) {
   }
   return t0;
 }
+const roO = new THREE.Vector3(), roD = new THREE.Vector3(), roMin = new THREE.Vector3(), roMax = new THREE.Vector3();
+function rayOb(o, d, b, maxT) {
+  const dx = o.x - b.cx, dz = o.z - b.cz;
+  roO.set(dx * b.ux + dz * b.uz, o.y, -dx * b.uz + dz * b.ux); roD.set(d.x * b.ux + d.z * b.uz, d.y, -d.x * b.uz + d.z * b.ux);
+  roMin.set(-b.hx, b.min.y, -b.hz); roMax.set(b.hx, b.max.y, b.hz);
+  return rayBox(roO, roD, roMin, roMax, maxT);
+}
 function worldRay(o, d, maxT) {
   let best = maxT;
   if (d.y < -1e-6) { const t = -o.y / d.y; if (t > 0 && t < best) best = t; }
@@ -691,7 +760,7 @@ function worldRay(o, d, maxT) {
   let tcur = 0;
   for (let n = 0; n < 400 && tcur <= best; n++) {
     const a = GRID.get(cx * 4096 + cz);
-    if (a) for (const b of a) { if (b.st === gStamp) continue; b.st = gStamp; const t = rayBox(o, d, b.min, b.max, best); if (t >= 0 && t < best) best = t; }
+    if (a) for (const b of a) { if (b.st === gStamp) continue; b.st = gStamp; const t = b.o ? rayOb(o, d, b, best) : rayBox(o, d, b.min, b.max, best); if (t >= 0 && t < best) best = t; }
     if (tmx < tmz) { tcur = tmx; tmx += tdx; cx += sx; } else { tcur = tmz; tmz += tdz; cz += sz; }
   }
   return best;
@@ -1390,7 +1459,7 @@ function spawnNade(ev) {
   const m = new THREE.Mesh(nadeGeo, ev.k === 's' ? smokeNadeMat : nadeMat); m.position.copy(p); m.castShadow = SHADOWS; scene.add(m);
   nades.push({ m, p, v, t: ev.k === 's' ? 1.6 : 2.4, k: ev.k, mine: ev.by === me.id, by: String(ev.by), team: ev.t });
 }
-function solidAt(p) { for (const b of near(p.x - 0.2, p.z - 0.2, p.x + 0.2, p.z + 0.2)) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.min.y && p.y < b.max.y) return true; return false; }
+function solidAt(p) { for (const b of near(p.x - 0.2, p.z - 0.2, p.x + 0.2, p.z + 0.2)) if (b.o ? (p.y > b.min.y && p.y < b.max.y && (obLocal(b, p.x, p.z), Math.abs(obL.x) < b.hx && Math.abs(obL.z) < b.hz)) : (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.min.y && p.y < b.max.y)) return true; return false; }
 function updateNades(dt) {
   for (let i = nades.length - 1; i >= 0; i--) {
     const n = nades[i]; n.t -= dt; n.v.y -= GRAV * dt;
