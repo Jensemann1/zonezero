@@ -19,3 +19,4 @@ Eigenes Team-Shooter-Spiel im Browser (Prototyp). Team-Deathmatch 5 gegen 5 auf 
 - Karte **Bad Freienwalde**: Kartendaten © OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License (ODbL), https://www.openstreetmap.org/copyright. Die umgewandelten Kartendaten in `maps/badfreienwalde.js` stehen ebenfalls unter der ODbL.
 - Soldaten-Figur und Animationen (`models/soldier.glb`): aus den three.js-Beispielen, ursprünglich von mixamo.com.
 - Three.js-Erweiterungen in `vendor/fx/` (MIT-Lizenz, three.js-Autoren).
+- Fototexturen (`tex/`), Himmel (`tex/sky.hdr`) und Modelle (`models/ph/`): Poly Haven (polyhaven.com), CC0.
