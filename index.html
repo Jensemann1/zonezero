@@ -43,13 +43,36 @@ input[type=text]{background:#0b141c;border:1px solid #33475a;border-radius:6px;p
 .lo button.on{border-color:var(--orange);background:#2a1d12}
 .lo button:disabled{opacity:.45;cursor:default}
 .lo small{display:block;opacity:.7;font-size:13px;font-weight:500}
+#mini{position:absolute;top:50px;left:12px;border-radius:6px;opacity:.95}
+#squad{position:absolute;top:222px;left:12px;display:flex;flex-direction:column;gap:3px;width:204px}
+.sq{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;background:rgba(10,18,26,.6);padding:2px 6px;border-radius:4px}
+.sq.me .n{text-decoration:underline}
+.sq.dead{opacity:.45}
+.sq .pf{display:flex;opacity:.85}
+.sq .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq .hb{display:block;width:60px;height:5px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}
+.sq .hb b{display:block;height:100%;background:#e9f1f7}
+#compass{position:absolute;top:54px;left:50%;transform:translateX(-50%);border-radius:4px}
+#kc{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);background:rgba(10,18,26,.85);padding:12px 22px;border-radius:8px;text-align:center;display:none;min-width:300px}
+#kc small{display:block;font-size:14px;opacity:.8}
+#kc b{display:block;font-size:32px;line-height:1.1}
+#kc span{display:block;font-size:16px;opacity:.9}
+#kc em{display:block;font-style:normal;font-size:14px;opacity:.7;margin-top:4px}
+#board td .sq{background:none;padding:0}
+#lobby{background:linear-gradient(90deg,rgba(8,14,20,.92),rgba(8,14,20,.6))}
+#lobby .card{background:var(--panel);padding:22px 26px;border-radius:10px;width:min(760px,94vw);max-height:94vh;overflow-y:auto}
+#lobby h2{margin:0;font-size:40px;font-style:italic}
+.teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.teams h3{margin:0 0 6px;font-size:22px}
+.teams .sq{margin-bottom:4px;font-size:17px;padding:6px 8px}
+.free{opacity:.6;font-size:15px;padding:4px 8px}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.75));opacity:0}
 #score{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:stretch;font-weight:800;font-size:26px;text-shadow:0 1px 3px #000}
 #score div{padding:2px 14px;min-width:70px;text-align:center}
 #s0{background:rgba(40,90,200,.75);border-radius:6px 0 0 6px}
 #s1{background:rgba(220,100,20,.8);border-radius:0 6px 6px 0}
 #timer{background:rgba(10,18,26,.8);font-size:20px;display:flex;align-items:center}
-#tag{position:absolute;top:56px;left:50%;transform:translateX(-50%);font-size:15px;opacity:.85;text-shadow:0 1px 2px #000}
+#tag{position:absolute;top:92px;left:50%;transform:translateX(-50%);font-size:15px;opacity:.85;text-shadow:0 1px 2px #000}
 #net{position:absolute;top:10px;left:12px;font-size:15px;background:var(--panel);padding:6px 10px;border-radius:6px}
 #feed{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:16px}
 #feed div{background:var(--panel);padding:3px 10px;border-radius:4px}
@@ -100,6 +123,10 @@ input[type=range]{width:100%;accent-color:var(--orange)}
   <div id="hm"></div>
   <div id="dot"></div>
   <div id="net"></div>
+  <canvas id="mini" width="204" height="164"></canvas>
+  <div id="squad"></div>
+  <canvas id="compass" width="480" height="30"></canvas>
+  <div id="kc"><small>Ausgeschaltet von</small><b id="kcN"></b><span id="kcW"></span><em id="kcT"></em></div>
   <div id="score"><div id="s0">0</div><div id="timer">8:00</div><div id="s1">0</div></div>
   <div id="tag"></div>
   <div id="feed"></div>
@@ -127,12 +154,20 @@ input[type=range]{width:100%;accent-color:var(--orange)}
   <div class="row" style="margin-top:18px"><button class="main" id="resume">Weiterspielen</button></div>
 </div></div>
 
+<div class="ov" id="lobby"><div class="card">
+  <h2 id="lbCode">Raum</h2>
+  <p style="margin:4px 0 0;opacity:.85">Schick deinen Freunden diesen Link. Wer ihn öffnet, landet hier in der Lobby.</p>
+  <div class="link"><input id="lbLink" type="text" readonly aria-label="Einladungslink"><button id="lbCopy">Link kopieren</button></div>
+  <div class="teams"><div id="lbT0"></div><div id="lbT1"></div></div>
+  <div class="row" style="margin-top:16px"><button id="lbSwap">Team wechseln</button><button class="main" id="lbGo">Spiel starten</button></div>
+</div></div>
+
 <div class="ov" id="menu"><div class="mwrap">
   <h1>ZONE ZERO</h1>
-  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 1.1</p>
+  <p class="sub">Team-Deathmatch 5 gegen 5 · Karte: Hafen 04 · Test 2</p>
   <label for="nm">Dein Rufname</label>
   <input id="nm" type="text" maxlength="16" autocomplete="off" spellcheck="false">
-  <div class="row"><button class="main" id="host">Neues Spiel erstellen</button></div>
+  <div class="row"><button class="main" id="host">Spiel mit Freunden erstellen</button><button id="solo">Allein gegen Bots</button></div>
   <label for="code">Oder einem Spiel beitreten (Raumcode)</label>
   <div class="row"><input id="code" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="z. B. KX7P" style="text-transform:uppercase"><button id="join">Beitreten</button></div>
   <label for="sens1">Maus-Empfindlichkeit (in der Pause mit Esc jederzeit änderbar)</label>
@@ -153,6 +188,6 @@ input[type=range]{width:100%;accent-color:var(--orange)}
 <script>window.THREE||document.write('<script src="vendor/three.min.js"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>window.Peer||document.write('<script src="vendor/peerjs.min.js"><\/script>')</script>
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
