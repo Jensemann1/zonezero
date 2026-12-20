@@ -1034,6 +1034,8 @@ function makeSoldier(team, name, friendly) {
 
 // ---------------------------------------------------------------- realistische Figur (animiertes Modell)
 let SOLDIER = null; const soldierMats = [null, null];
+const helmG2 = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.56);
+const gearMats = [[0x4b5034, 0x5a5c40, 0x2a2c26], [0xa48f6c, 0x8e7a58, 0x3b3a34]].map(([v, p, d]) => ({ vest: M({ color: v, rough: 0.92 }), pouch: M({ color: p, rough: 0.95 }), helm: M({ color: v, rough: 0.8 }), dark: M({ color: d, rough: 0.7 }) }));
 const ARM_POSE = {};
 function loadSoldier() {
   if (!THREE.GLTFLoader || !THREE.SkeletonUtils) return;
@@ -1045,7 +1047,11 @@ function loadSoldier() {
       gl.scene.traverse(o => {
         if (!o.isMesh || soldierMats[t][o.material.name]) return;
         const m = o.material.clone();
-        if (/Body/.test(m.name)) { m.color = col(t ? 0xe2c69c : 0x7489a8); if (!HQ) { m.metalness = 0; } m.roughness = 0.85; m.envMapIntensity = 0.5; }
+        if (/Body/.test(m.name)) {
+          const tx = TL.load('tex/soldier_' + (t ? 'desert' : 'wood') + '.jpg'); tx.flipY = false; if (HQ) tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4;
+          m.map = tx; m.color = new THREE.Color(0xffffff); m.metalness = 0; m.roughness = 0.9; m.envMapIntensity = 0.45;
+        }
+        if (/Visor/.test(m.name)) { m.color = new THREE.Color(0x15171a); m.metalness = 0.2; m.roughness = 0.35; }
         soldierMats[t][o.material.name] = m;
       });
     }
@@ -1068,6 +1074,20 @@ function makeSoldierModel(team, name, friendly) {
   part(gun, MS.metal, 0.07, 0.1, 0.62, 0, 0, 0); part(gun, MS.metal, 0.03, 0.03, 0.34, 0, 0.02, -0.46, cylG, Math.PI / 2);
   part(gun, MS.dark, 0.05, 0.16, 0.08, 0, -0.11, -0.05); part(gun, MS.dark, 0.05, 0.08, 0.24, 0, -0.02, 0.38); part(gun, MS.dark, 0.05, 0.06, 0.1, 0, 0.08, 0.02);
   g.add(gun);
+  // Ausrüstung: Gefechtshelm, Plattenträger mit Taschen, Funkgerät, Rucksack, Knieschoner
+  const GM = gearMats[team], add = (bone, geo, m, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0) => { if (!bone) return null; const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, -z); o.rotation.set(-rx, ry, rz); o.castShadow = SHADOWS; bone.add(o); return o; };
+  const hd = bones.Head, sp = bones.Spine2 ? new THREE.Group() : null; if (sp) { sp.scale.setScalar(0.74); sp.position.y = -4; bones.Spine2.add(sp); }
+  add(hd, helmG2, GM.helm, 17.5, 15, 19, 0, 10, 0.5);
+  add(hd, boxGeo, GM.dark, 4, 4, 2.5, 0, 17, 17.5, -0.35);
+  add(hd, boxGeo, GM.dark, 2, 3, 6, 16.5, 12, 2); add(hd, boxGeo, GM.dark, 2, 3, 6, -16.5, 12, 2);
+  add(sp, boxGeo, GM.vest, 36, 32, 8, 0, 4, 14); add(sp, boxGeo, GM.vest, 36, 34, 7, 0, 4, -13);
+  add(sp, boxGeo, GM.vest, 9, 30, 26, 17.5, 2, 0.5); add(sp, boxGeo, GM.vest, 9, 30, 26, -17.5, 2, 0.5);
+  for (let i = -1; i <= 1; i++) add(sp, boxGeo, GM.pouch, 9.5, 13, 6, i * 10.5, -4, 20);
+  add(sp, boxGeo, GM.pouch, 9, 9, 5, 12, 14, 19); add(sp, boxGeo, GM.dark, 6, 8, 4, -11, 15, 19);
+  add(sp, boxGeo, GM.pouch, 28, 32, 12, 0, 4, -21); add(sp, boxGeo, GM.dark, 9, 15, 6, -11, 22, -19);
+  add(sp, cylG, GM.dark, 0.8, 48, 0.8, -12, 50, -19);
+  add(bones.LeftLeg, boxGeo, GM.dark, 11, 12, 5, 0, 5, 7); add(bones.RightLeg, boxGeo, GM.dark, 11, 12, 5, 0, 5, 7);
+  add(bones.Hips, boxGeo, GM.pouch, 9, 11, 6, 16, -6, 6); add(bones.Hips, boxGeo, GM.pouch, 9, 11, 6, -16, -6, 6);
   // Teamfarbe: Armbinde + Helmband
   const band = new THREE.Mesh(cylG, MS.team); band.scale.set(13, 7, 13); band.position.set(0, 12, 0); if (bones.LeftArm) bones.LeftArm.add(band);
   const hb = new THREE.Mesh(cylG, MS.team); hb.scale.set(21, 3, 21); hb.position.set(0, 14, 1); if (bones.Head) bones.Head.add(hb);
@@ -1257,32 +1277,143 @@ function updateFx(dt) {
   for (const q of puffs) if (q.life > 0) { q.life -= dt; q.s.scale.setScalar(0.15 + (0.35 - q.life) * 1.6); q.s.material.opacity = Math.max(0, q.life / 0.35); if (q.life <= 0) q.s.visible = false; }
 }
 
-// ---------------------------------------------------------------- audio
-let AC = null, noiseBuf = null, master = null;
+// ---------------------------------------------------------------- audio (echte Aufnahmen, 3D-Ton, Hall)
+let AC = null, noiseBuf = null, master = null, sfxBus = null, roomVerb = null, cityVerb = null, roomSend = null, citySend = null;
+const SND = {}, SND_LIST = {
+  vk7_near: ['vk7_near1', 'vk7_near2'], vk7_mid: ['vk7_mid1', 'vk7_mid2'],
+  wespe_near: ['wespe_near1', 'wespe_near2', 'wespe_near3'], wespe_mid: ['wespe_mid1'],
+  lanze_near: ['lanze_near1', 'lanze_near2'], lanze_mid: ['lanze_mid1'],
+  keiler_near: ['keiler_near1', 'keiler_near2'], keiler_mid: ['keiler_mid1'],
+  bollwerk_near: ['bollwerk_near1', 'bollwerk_near2', 'bollwerk_near3'], bollwerk_mid: ['bollwerk_mid1'],
+  p9_near: ['spatz_near1', 'spatz_near2', 'spatz_near3'], p9_mid: ['spatz_mid1'],
+  step_concrete: [0, 1, 2, 3, 4].map(i => 'step_concrete' + i), step_wood: [0, 1, 2, 3, 4].map(i => 'step_wood' + i), step_grass: [0, 1, 2, 3, 4].map(i => 'step_grass' + i),
+  hit: [0, 1, 2, 3, 4].map(i => 'hit_gen' + i), hit_wood: [0, 1, 2, 3, 4].map(i => 'hit_wood' + i), hit_metal: [0, 1, 2, 3, 4].map(i => 'hit_metal' + i),
+  glass: [0, 1, 2, 3, 4].map(i => 'glass_m' + i), boom: ['boom_low0', 'boom_low1']
+};
+// künstliche Raumantwort: dichtes Rauschen mit Abklingen, draußen mit Echos von Hauswänden
+function makeIR(len, decay, echoes) {
+  const sr = AC.sampleRate, n = Math.floor(sr * len), b = AC.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr; lp = lp * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = lp * Math.pow(1 - i / n, decay) * (t < 0.004 ? t / 0.004 : 1); }
+    for (const [t, a] of echoes) { const i0 = Math.floor((t + (c ? 0.011 : 0)) * sr); for (let k = 0; k < sr * 0.03 && i0 + k < n; k++) d[i0 + k] += (Math.random() * 2 - 1) * a * Math.exp(-k / (sr * 0.006)); }
+  }
+  return b;
+}
 function initAudio() {
   if (AC) return;
   try {
-    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
-    noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate); const d = noiseBuf.getChannelData(0);
+    AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.7;
+    const comp = AC.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.2;
+    master.connect(comp); comp.connect(AC.destination);
+    sfxBus = AC.createGain(); sfxBus.connect(master);
+    roomVerb = AC.createConvolver(); roomVerb.buffer = makeIR(0.9, 3.2, [[0.012, 0.5], [0.023, 0.35], [0.037, 0.25]]);
+    cityVerb = AC.createConvolver(); cityVerb.buffer = makeIR(2.4, 4.5, [[0.06, 0.25], [0.13, 0.18], [0.24, 0.12], [0.41, 0.08]]);
+    roomSend = AC.createGain(); citySend = AC.createGain(); roomSend.gain.value = 0; citySend.gain.value = 0.35;
+    const rf = AC.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 5000;
+    roomSend.connect(rf); rf.connect(roomVerb); roomVerb.connect(master);
+    const cf = AC.createBiquadFilter(); cf.type = 'lowpass'; cf.frequency.value = 2500;
+    citySend.connect(cf); cf.connect(cityVerb); cityVerb.connect(master);
+    noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    for (const list of Object.values(SND_LIST)) for (const n of list) if (!SND[n]) {
+      SND[n] = null;
+      fetch('snd/' + n + '.mp3').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => AC.decodeAudioData(a, ok, no))).then(b => { SND[n] = b; }).catch(() => {});
+    }
+    startAmbience();
   } catch (e) { AC = null; }
 }
-function sGun(vol) {
-  if (!AC || vol < 0.03) return; const t = AC.currentTime;
-  const n = AC.createBufferSource(); n.buffer = noiseBuf;
-  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3200 * Math.max(.35, vol), t); f.frequency.exponentialRampToValueAtTime(250, t + 0.16);
-  const g = AC.createGain(); g.gain.setValueAtTime(0.55 * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-  n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.22);
-  const o = AC.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.1);
-  const g2 = AC.createGain(); g2.gain.setValueAtTime(0.5 * vol, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-  o.connect(g2); g2.connect(master); o.start(t); o.stop(t + 0.13);
+let indoorMix = 0;
+function audioFrame(dt) {
+  if (!AC) return;
+  const L = AC.listener, p = camera.position, f = camVec.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  if (L.positionX) { L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z; L.forwardX.value = f.x; L.forwardY.value = f.y; L.forwardZ.value = f.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
+  else { L.setPosition(p.x, p.y, p.z); L.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
+  // drinnen? Decke über dem Kopf und Wände ringsum
+  const ind = isIndoor(p) ? 1 : 0; indoorMix += (ind - indoorMix) * Math.min(1, dt * 4);
+  roomSend.gain.value = 1.8 * indoorMix; citySend.gain.value = 1.0 * (1 - indoorMix);
+  if (ambWind) ambWind.gain.value = 0.05 * (1 - indoorMix * 0.7);
+  ambienceTick(dt);
 }
+const camVec = new THREE.Vector3(), upDir = new THREE.Vector3(0, 1, 0);
+function isIndoor(p) { return OBBS.length > 0 && worldRay(p, upDir, 5) < 5 && p.y - GH(p.x, p.z) < 14; }
+// Ein Geräusch an einer Stelle abspielen: Richtung (HRTF), Entfernung, Schallverzögerung, Luftdämpfung
+function playAt(name, pos, vol = 1, opt = {}) {
+  if (!AC) return;
+  const list = SND_LIST[name] || [name], key = list[(Math.random() * list.length) | 0], buf = SND[key];
+  if (!buf) return;
+  const d = pos ? pos.distanceTo(camera.position) : 0;
+  const t = AC.currentTime + (pos && !opt.noDelay ? d / 343 : 0);
+  const src = AC.createBufferSource(); src.buffer = buf; src.playbackRate.value = (opt.rate || 1) * (1 + (Math.random() - .5) * (opt.vary ?? 0.06));
+  const g = AC.createGain(); g.gain.value = vol * (pos ? 1 / (1 + d / (opt.ref || 12)) : 1);
+  let node = src;
+  if (pos && d > 8) { const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(900, 18000 * Math.exp(-d / 90)); node.connect(lp); node = lp; }
+  // Wand zwischen uns: dumpfer
+  if (pos && d > 2 && opt.occl !== false) { tmpDir.copy(pos).sub(camera.position).normalize(); if (worldRay(camera.position, tmpDir, d) < d - 0.6) { const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; node.connect(lp); node = lp; g.gain.value *= 0.55; } }
+  node.connect(g);
+  if (pos && d > 0.8) {
+    const pn = AC.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'linear'; pn.refDistance = 1; pn.maxDistance = 1e5; pn.rolloffFactor = 0;
+    if (pn.positionX) { pn.positionX.value = pos.x; pn.positionY.value = pos.y; pn.positionZ.value = pos.z; } else pn.setPosition(pos.x, pos.y, pos.z);
+    g.connect(pn); pn.connect(sfxBus); if (opt.verb !== false) { pn.connect(roomSend); pn.connect(citySend); }
+  } else { g.connect(sfxBus); if (opt.verb !== false) { g.connect(roomSend); g.connect(citySend); } }
+  src.start(t);
+}
+const tmpDir = new THREE.Vector3();
+function sGun(vol, wid) { if (!AC) return; playAt((wid || W.id) + '_near', null, 0.9 * vol); }
 function sBeep(freq, dur, vol, type = 'square') {
   if (!AC) return; const t = AC.currentTime; const o = AC.createOscillator(); o.type = type; o.frequency.value = freq;
   const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.01);
 }
-function sShotAt(pos) { const d = pos.distanceTo(camera.position); sGun(clamp(1 - d / 70, 0, 1) * 0.7); }
+function sShotAt(pos, wid = 'vk7') {
+  if (!AC) return; const d = pos.distanceTo(camera.position);
+  if (d < 30) playAt(wid + '_near', pos, 0.95, { ref: 10 });
+  else playAt(wid + '_mid', pos, 1.3, { ref: 25 });
+}
+function sStep(e, surf) { const d = e.pos.distanceTo(camera.position); if (d > 30) return; playAt('step_' + surf, e === me ? null : tmpStep.set(e.pos.x, e.pos.y + 0.05, e.pos.z), e === me ? 0.22 : 0.55, { ref: 4, vary: 0.12, verb: true }); }
+const tmpStep = new THREE.Vector3();
+// Untergrund: Holz drinnen, Gras in Parks, sonst Pflaster
+let surfCv = null;
+function surfaceAt(e) {
+  if (OBBS.length && (e.pos.y > GH(e.pos.x, e.pos.z) + 0.08 || isIndoor(tmpStep.set(e.pos.x, e.pos.y + 1, e.pos.z)))) return 'wood';
+  if (!TOWN) return 'concrete';
+  if (!surfCv) {
+    const c = document.createElement('canvas'); c.width = Math.ceil(MAPW / 2); c.height = Math.ceil(MAPH / 2); const x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#0f0';
+    for (const a of TOWN.a) if (a[0] === 'g' || a[0] === 'k' || a[0] === 'w') { x.beginPath(); for (let i = 1; i + 1 < a.length; i += 2) { const px = (a[i] - MX0) / 2, pz = (a[i + 1] - MZ0) / 2; i === 1 ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.fill(); }
+    x.strokeStyle = '#000'; for (const r of TOWN.r) { x.lineWidth = Math.max(1, r[0] / 2); x.beginPath(); for (let i = 2; i + 1 < r.length; i += 2) { const px = (r[i] - MX0) / 2, pz = (r[i + 1] - MZ0) / 2; i === 2 ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke(); }
+    surfCv = { d: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+  }
+  const ix = Math.floor((e.pos.x - MX0) / 2), iz = Math.floor((e.pos.z - MZ0) / 2);
+  if (ix < 0 || iz < 0 || ix >= surfCv.w || iz >= surfCv.h) return 'concrete';
+  return surfCv.d[(iz * surfCv.w + ix) * 4 + 1] > 128 ? 'grass' : 'concrete';
+}
+function footsteps(e, dt) {
+  if (!AC || !e.alive || dt <= 0) return;
+  const p = e === me ? e.pos : (e.rpos || e.pos);
+  if (!e.lastR) { e.lastR = p.clone(); return; }
+  const v = Math.hypot(p.x - e.lastR.x, p.z - e.lastR.z) / dt, air = Math.abs(p.y - e.lastR.y) / dt > 2.5 && !(e === me && me.onGround);
+  e.lastR.copy(p);
+  if (v < 1.2 || v > 15 || air) { e.stepAcc = 1.2; return; }
+  e.stepAcc = (e.stepAcc || 0) + v * dt;
+  if (e.stepAcc >= (v > 6 ? 1.9 : 1.5)) { e.stepAcc = 0; tmpEnt.pos = p; sStep(e === me ? me : tmpEnt, surfaceAt(tmpEnt)); }
+}
+const tmpEnt = { pos: null };
+// Umgebung: Wind und fernes Gefecht
+let ambWind = null, ambT = 8;
+function startAmbience() {
+  const n = AC.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.6;
+  const lfo = AC.createOscillator(); lfo.frequency.value = 0.07; const lg = AC.createGain(); lg.gain.value = 220; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+  ambWind = AC.createGain(); ambWind.gain.value = 0.05; n.connect(f); f.connect(ambWind); ambWind.connect(master); n.start();
+}
+function ambienceTick(dt) {
+  if (!started) return;
+  ambT -= dt; if (ambT > 0) return; ambT = 6 + Math.random() * 14;
+  const a = Math.random() * Math.PI * 2, r = 180 + Math.random() * 250, ids = ['vk7', 'bollwerk', 'lanze', 'wespe'], wid = ids[(Math.random() * ids.length) | 0];
+  const pos = new THREE.Vector3(camera.position.x + Math.cos(a) * r, camera.position.y, camera.position.z + Math.sin(a) * r), n = wid === 'lanze' ? 1 : 2 + (Math.random() * 5 | 0);
+  for (let i = 0; i < n; i++) setTimeout(() => playAt(wid + '_mid', pos, 0.6, { ref: 25, noDelay: true, occl: false }), i * (wid === 'bollwerk' ? 95 : 130) + Math.random() * 30);
+}
 
 // ---------------------------------------------------------------- entities
 const ents = new Map();
@@ -1442,9 +1573,9 @@ function botFire(b, dist) {
   dirFrom(b.yaw, b.pitch, 0.03 + (dist > 30 ? 0.02 : 0) + (b.vel.lengthSq() > 4 ? 0.015 : 0), bd);
   const r = traceShot(bo, bd, b, WPN.range);
   bend.copy(bo).addScaledVector(bd, r.t);
-  tracer(bo.clone().addScaledVector(bd, 0.9), bend); sShotAt(bo);
+  tracer(bo.clone().addScaledVector(bd, 0.9), bend); sShotAt(bo, 'vk7');
   if (r.ent) pushEvent({ ty: 'hit', to: r.ent.id, by: b.id, dmg: r.hs ? 34 : 17, hs: r.hs ? 1 : 0, wn: 'VK-7' });
-  else if (r.t < WPN.range) puff(bend, 'dust');
+  else if (r.t < WPN.range) { puff(bend, 'dust'); if (bend.distanceTo(camera.position) < 25) playAt('hit', bend, 0.45, { ref: 5 }); }
 }
 function botUpdate(b, dt) {
   const s = b.sim;
@@ -1576,13 +1707,13 @@ function fire() {
     fireEnd.copy(fireO).addScaledVector(fireD, r.t);
     tracer(muzzle, fireEnd);
     if (r.ent) { const d = r.hs ? W.dmg * 2 : W.dmg; dmgBy.set(r.ent.id, (dmgBy.get(r.ent.id) || 0) + d); if (r.hs) anyHs = true; puff(fireEnd, 'hit'); }
-    else if (r.t < W.range) puff(fireEnd, 'dust');
+    else if (r.t < W.range) { puff(fireEnd, 'dust'); if (i === 0) playAt(fireEnd.y > GH(fireEnd.x, fireEnd.z) + 0.15 && OBBS.length && isIndoor(fireEnd) ? 'hit_wood' : 'hit', fireEnd, 0.5, { ref: 5 }); }
   }
   for (const [to, dmg] of dmgBy) pushEvent({ ty: 'hit', to, by: me.id, dmg: Math.min(100, dmg), hs: anyHs ? 1 : 0, wn: W.name });
   if (dmgBy.size) { hitMarker(false); sBeep(1400, 0.04, 0.06); }
   me.pitch = clamp(me.pitch + W.kick + Math.random() * W.kick * 0.5, -1.45, 1.45); me.yaw += (Math.random() - .5) * W.kick * 0.5;
   recoil = Math.min(recoil + 0.35, 2); vmKick = 1; flashT = 0.045; flash.rotation.z = Math.random() * 3;
-  sGun(W.pellets ? 1.2 : 1);
+  sGun(1, W.id);
 }
 let prevFire = false;
 function playerUpdate(dt) {
@@ -1701,11 +1832,13 @@ function detonate(n) {
   }
 }
 function sBoom(p) {
-  if (!AC) return; const t = AC.currentTime, dist = camera.position.distanceTo(p), vol = clamp(1 - dist / 120, 0.05, 1) * 0.5;
-  const b = AC.createBuffer(1, AC.sampleRate * 0.8, AC.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
-  const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
-  const gn = AC.createGain(); gn.gain.value = vol; s.connect(f); f.connect(gn); gn.connect(master || AC.destination); s.start(t);
+  if (!AC) return; const dist = camera.position.distanceTo(p);
+  playAt('boom', p, 2.2, { ref: 20, vary: 0.1 });
+  const t = AC.currentTime + dist / 343, vol = 1.4 / (1 + dist / 15);
+  const b = AC.createBuffer(1, AC.sampleRate * 1.2, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4) * (i < 200 ? 1.6 : 1);
+  const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, 6000 * Math.exp(-dist / 60));
+  const gn = AC.createGain(); gn.gain.value = vol; s.connect(f); f.connect(gn); gn.connect(sfxBus); gn.connect(roomSend); gn.connect(citySend); s.start(t);
 }
 // Rauch versperrt Bots die Sicht
 function smokeBlocks(a, b) {
@@ -1824,7 +1957,7 @@ function buildPresence() {
   while (myEvents.length && myEvents[0].exp < now) myEvents.shift();
   const o = {
     v: 1, n: me.name, t: me.team, p: [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z)], y: r2(me.yaw), x: r2(me.pitch),
-    h: Math.ceil(me.hp), a: me.alive && started ? 1 : 0, k: me.k, d: me.d, s: me.shot, ev: myEvents.map(e => e.o), lb: started ? 0 : 1, pf: platform()
+    h: Math.ceil(me.hp), a: me.alive && started ? 1 : 0, k: me.k, d: me.d, s: me.shot, ev: myEvents.map(e => e.o), lb: started ? 0 : 1, pf: platform(), wi: W.id
   };
   if (net.isHost) {
     o.g = { sc: g.sc, r: g.r, tl: Math.round(g.tl), ph: g.ph, w: g.w, m: MAPID };
@@ -1847,7 +1980,7 @@ function netTick(dt) {
 const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
 function updateRemote(e, x, y, z, yaw, pitch, hp, alive, k, d, shot) {
   const wasAlive = e.alive;
-  e.pos.set(clamp(num(x), -60, 60), clamp(num(y), -1, 20), clamp(num(z), -60, 60));
+  e.pos.set(clamp(num(x), MX0, -MX0), clamp(num(y), -1, 200), clamp(num(z), MZ0, -MZ0));
   e.yaw = num(yaw); e.pitch = num(pitch); e.hp = num(hp, 100); e.alive = !!alive; e.k = num(k); e.d = num(d);
   if ((!wasAlive && e.alive) || e.rpos.distanceTo(e.pos) > 6) e.rpos.copy(e.pos);
   const s = num(shot);
@@ -1861,6 +1994,7 @@ function onPeerState(id, P) {
   if (!e) e = newEnt(id, { team, name });
   e.team = team; e.name = name; e.lobby = !!P.lb; e.pf = ['pc', 'mobile', 'pad'].includes(P.pf) ? P.pf : 'pc';
   const p = Array.isArray(P.p) ? P.p : [0, 0, 0];
+  e.wi = typeof P.wi === 'string' && SND_LIST[P.wi + '_near'] ? P.wi : 'vk7';
   updateRemote(e, p[0], p[1], p[2], P.y, P.x, P.h, P.a, P.k, P.d, P.s);
   if (Array.isArray(P.ev)) for (const ev of P.ev.slice(0, 40)) handleEvent(ev);
   if (!net.isHost && P.g && typeof P.g === 'object') {
@@ -1889,7 +2023,7 @@ function remoteShot(e, n) {
     const t = worldRay(rso, rsd, WPN.range); rse.copy(rso).addScaledVector(rsd, t);
     tracer(rso.clone().addScaledVector(rsd, 1), rse);
   }
-  sShotAt(rso);
+  sShotAt(rso, e.wi || 'vk7');
 }
 
 // ---------------------------------------------------------------- HUD
@@ -2157,6 +2291,7 @@ function frame(now) {
   renderEnts(dt);
   updateFx(dt); updateNades(dt); updateShards(dt);
   updateCamera(dt);
+  if (AC && started) { audioFrame(dt); for (const e of ents.values()) footsteps(e, dt); }
   if (composer) { finalPass.uniforms.time.value = (now % 10000) * 0.001; finalPass.uniforms.hurt.value = started && me.alive ? clamp(1 - me.hp / maxHp(), 0, 1) * 0.6 : 0; composer.render(dt); }
   else renderer.render(scene, camera);
   if (waterN) { waterN.offset.x += dt * 0.012; waterN.offset.y += dt * 0.007; }
@@ -2259,5 +2394,5 @@ function renderLoadouts() {
   }
 }
 renderLoadouts(); renderDaily();
-window.__kf = { me, ents, g, net, prog, nades, smokes, kit, gh: GH, GLS, glassRay, glassBody, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
+window.__kf = { audio: () => ({ AC, SND, master, indoorMix, playAt, sShotAt }), me, ents, g, net, prog, nades, smokes, kit, gh: GH, GLS, glassRay, glassBody, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
 })();

@@ -21,4 +21,7 @@ Eigenes Team-Shooter-Spiel im Browser (Prototyp). Team-Deathmatch 5 gegen 5 auf 
 - Karte **Berlin Alexanderplatz** (`maps/alexanderplatz.js`, erzeugt mit `tools/build_map.py tools/alexanderplatz.json` und `tools/terrain.py`): Kartendaten © OpenStreetMap-Mitwirkende (ODbL); Gebäudegrundrisse und -höhen aus Geoportal Berlin / 3D-Gebäudemodelle LoD2 und Gelände aus Geoportal Berlin / DGM1, beide unter Datenlizenz Deutschland – Zero – 2.0 (https://www.govdata.de/dl-de/zero-2-0).
 - Soldaten-Figur und Animationen (`models/soldier.glb`): aus den three.js-Beispielen, ursprünglich von mixamo.com.
 - Three.js-Erweiterungen in `vendor/fx/` (MIT-Lizenz, three.js-Autoren).
+- Waffengeräusche (`snd/vk7_*`, `wespe_*`, `lanze_*`, `keiler_*`, `bollwerk_*`, `spatz_*`): echte Aufnahmen aus „The Free Firearm Sound Library“ von Ben Jaszczak, Brian Nelson, Kevin Heras und Matthew Nanney, CC0 (über github.com/blkpanfa/sidekick-sounds); gekürzt und nach MP3 gewandelt.
+- Schritte, Einschläge, Glas, Explosion (`snd/step_*`, `hit_*`, `glass_*`, `boom_*`): Kenney.nl „Impact Sounds“ und „Sci-Fi Sounds“, CC0.
+- Tarnmuster der Uniformen (`tex/soldier_*.jpg`): eigenes Muster auf Basis der Figuren-Textur.
 - Fototexturen (`tex/`), Himmel (`tex/sky.hdr`) und Modelle (`models/ph/`): Poly Haven (polyhaven.com), CC0.
