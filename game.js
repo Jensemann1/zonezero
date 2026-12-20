@@ -218,6 +218,22 @@ for (const k in KIND) { const v = KIND[k]; mats[k] = M({ color: v[0], map: v[1],
 // ---------------------------------------------------------------- Kartenwahl
 const MAPID = ((params.get('map') || store.get('kf_map') || 'bf') === 'hafen' || !window.ZZ_MAP) ? 'hafen' : 'bf';
 const TOWN = MAPID === 'bf' ? window.ZZ_MAP : null;
+// Echtes Gelände (DGM1, © GeoBasis-DE/LGB, dl-de/by-2-0): Höhenraster in Dezimetern, GH(x, z) = Bodenhöhe in m
+const HG = (() => {
+  const g = TOWN && TOWN.hg; if (!g) return null;
+  const bin = atob(g.d), a = new Int16Array(bin.length / 2), dv = new DataView(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) dv.setUint8(i, bin.charCodeAt(i));
+  for (let i = 0; i < a.length; i++) a[i] = dv.getInt16(i * 2, true);
+  const h = new Float32Array(a.length); for (let i = 0; i < a.length; i++) h[i] = a[i] / 10;
+  return { x0: g.x0, z0: g.z0, s: g.s, nx: g.nx, nz: g.nz, h };
+})();
+function GH(x, z) {
+  if (!HG) return 0;
+  let fx = (x - HG.x0) / HG.s, fz = (z - HG.z0) / HG.s;
+  fx = fx < 0 ? 0 : fx > HG.nx - 1.001 ? HG.nx - 1.001 : fx; fz = fz < 0 ? 0 : fz > HG.nz - 1.001 ? HG.nz - 1.001 : fz;
+  const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * HG.nx + i, H = HG.h;
+  return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + HG.nx] * (1 - u) + H[k + HG.nx + 1] * u) * v;
+}
 const MAPNAME = TOWN ? 'Bad Freienwalde' : 'Hafen 04';
 const MAPW = TOWN ? TOWN.hw * 2 + 2 : 102, MAPH = TOWN ? TOWN.hd * 2 + 2 : 82, MX0 = -MAPW / 2, MZ0 = -MAPH / 2;
 // ---------------------------------------------------------------- map: Hafen 04
@@ -402,13 +418,43 @@ function buildTown(T) {
   for (const m of [matPave, matAsph, matFoot, matPlaza, matGrass, matWood, matWater]) { m.polygonOffset = true; }
   matPlaza.polygonOffsetFactor = -2;
   matPave.polygonOffsetFactor = 0; matGrass.polygonOffsetFactor = -1; matWood.polygonOffsetFactor = -1; matFoot.polygonOffsetFactor = -2; matAsph.polygonOffsetFactor = -3; matWater.polygonOffsetFactor = -3;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), matPave);
-  const gu = ground.geometry.attributes.uv; for (let i = 0; i < gu.count; i++) gu.setXY(i, gu.getX(i) * 800, gu.getY(i) * 800);
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = SHADOWS; scene.add(ground);
+  if (HG) {
+    const st = HQ ? 1 : 2, nx = Math.floor((HG.nx - 1) / st) + 1, nz = Math.floor((HG.nz - 1) / st) + 1;
+    const p = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), idx = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, x = HG.x0 + i * st * HG.s, z = HG.z0 + j * st * HG.s;
+      p[k * 3] = x; p[k * 3 + 1] = HG.h[j * st * HG.nx + i * st]; p[k * 3 + 2] = z; uv[k * 2] = x * 0.5; uv[k * 2 + 1] = -z * 0.5;
+      if (i < nx - 1 && j < nz - 1) idx.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    const ground = new THREE.Mesh(g, matPave); ground.receiveShadow = SHADOWS; scene.add(ground);
+    // weit außen flacher Rand auf mittlerer Randhöhe, damit der Horizont nicht leer ist
+    const rim = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), matPave); rim.rotation.x = -Math.PI / 2; let mn = 1e9; for (const v of HG.h) if (v < mn) mn = v; rim.position.y = mn - 0.5; scene.add(rim);
+  } else {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), matPave);
+    const gu = ground.geometry.attributes.uv; for (let i = 0; i < gu.count; i++) gu.setXY(i, gu.getX(i) * 800, gu.getY(i) * 800);
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = SHADOWS; scene.add(ground);
+  }
+  // lange Dreiecke so lange teilen, bis jede Kante kürzer als 2 m ist (folgt dann dem Gelände)
+  function drape(pos, uv) {
+    if (!HG) return [pos, uv];
+    const P = [], U = [], L2 = 4;
+    const rec = (a, b, c, d) => {
+      const e = [[a, b], [b, c], [c, a]].map(([m, n]) => (m[0] - n[0]) ** 2 + (m[1] - n[1]) ** 2);
+      const k = e.indexOf(Math.max(...e));
+      if (e[k] <= L2 || d > 14) { for (const v of [a, b, c]) { P.push(v[0], v[1]); U.push(v[2], v[3]); } return; }
+      const [m, n, o] = k === 0 ? [a, b, c] : k === 1 ? [b, c, a] : [c, a, b], mid = [(m[0] + n[0]) / 2, (m[1] + n[1]) / 2, (m[2] + n[2]) / 2, (m[3] + n[3]) / 2];
+      if (k === 0) { rec(a, mid, c, d + 1); rec(mid, b, c, d + 1); } else if (k === 1) { rec(a, b, mid, d + 1); rec(a, mid, c, d + 1); } else { rec(a, b, mid, d + 1); rec(mid, b, c, d + 1); }
+    };
+    for (let i = 0; i < pos.length; i += 6) rec([pos[i], pos[i + 1], uv[i], uv[i + 1]], [pos[i + 2], pos[i + 3], uv[i + 2], uv[i + 3]], [pos[i + 4], pos[i + 5], uv[i + 4], uv[i + 5]], 0);
+    return [P, U];
+  }
   function flatMesh(pos, uv, mat, y) {
     if (!pos.length) return;
+    [pos, uv] = drape(pos, uv); if (HG) y += 0.06;
     const g = new THREE.BufferGeometry();
-    const p = new Float32Array(pos.length / 2 * 3); for (let i = 0, j = 0; i < pos.length; i += 2, j += 3) { p[j] = pos[i]; p[j + 1] = y; p[j + 2] = pos[i + 1]; }
+    const p = new Float32Array(pos.length / 2 * 3); for (let i = 0, j = 0; i < pos.length; i += 2, j += 3) { p[j] = pos[i]; p[j + 1] = y + GH(pos[i], pos[i + 1]); p[j + 2] = pos[i + 1]; }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = SHADOWS; scene.add(m);
   }
@@ -508,8 +554,9 @@ function buildTown(T) {
     return best;
   }
   const polyArea = P => { let s = 0; for (let i = 0; i < P.length; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length]; s += x0 * z1 - x1 * z0; } return s / 2; };
-  for (const b of T.b) {
-    const h = b[0], kind = b[2]; let P = pts(b, 3); if (P.length < 3) continue;
+  for (let bi = 0; bi < T.b.length; bi++) {
+    const b = T.b[bi], kind = b[2]; let P = pts(b, 3); if (P.length < 3) continue;
+    const [lo, hi] = T.bz ? T.bz[bi] : [0, 0], h = b[0] + hi; // Wände ab Geländetiefstpunkt lo, Erdgeschoss auf hi
     if (polyArea(P) < 0) P = P.reverse();
     const wc = tmpC.set(PLASTER[b[1]]); if (HQ) wc.convertSRGBToLinear(); const wcol = wc.clone();
     const big = Math.abs(polyArea(P)) > 400, onStreet = !big && h > 6;
@@ -518,14 +565,14 @@ function buildTown(T) {
       for (let i = 0; i < P.length; i++) {
         const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % P.length], l = Math.hypot(x1 - x0, z1 - z0);
         const u0 = perim / 3.2, u1 = (perim + l) / 3.2; perim += l;
-        const gH = onStreet ? 3.4 : 0;
-        if (gH) quad(S, [x0, 0, z0], [x1, 0, z1], [x1, gH, z1], [x0, gH, z0], [u0, 0], [u1, 0], [u1, 1], [u0, 1], wcol);
-        quad(W, [x0, gH, z0], [x1, gH, z1], [x1, h, z1], [x0, h, z0], [u0, gH / 3.2], [u1, gH / 3.2], [u1, h / 3.2], [u0, h / 3.2], wcol);
+        const gH = onStreet ? hi + 3.4 : lo;
+        if (onStreet) { quad(S, [x0, hi, z0], [x1, hi, z1], [x1, gH, z1], [x0, gH, z0], [u0, 0], [u1, 0], [u1, 1], [u0, 1], wcol); if (hi - lo > 0.05) quad(W, [x0, lo, z0], [x1, lo, z1], [x1, hi, z1], [x0, hi, z0], [u0, 0.02], [u1, 0.02], [u1, 0.08], [u0, 0.08], wcol); }
+        quad(W, [x0, gH, z0], [x1, gH, z1], [x1, h, z1], [x0, h, z0], [u0, (gH - hi) / 3.2], [u1, (gH - hi) / 3.2], [u1, (h - hi) / 3.2], [u0, (h - hi) / 3.2], wcol);
       }
     }
     // Dach: Satteldach bei rechteckigen Häusern, sonst flach
     const o = obb(P), rc = tmpC.set(ROOFC[(b[1] * 7 + P.length) % ROOFC.length]); if (HQ) rc.convertSRGBToLinear(); const rcol = rc.clone();
-    const rect = o && Math.abs(polyArea(P)) / o.ar > 0.82 && (o.b1 - o.b0) < 16 && kind !== 1 && h < 16;
+    const rect = o && Math.abs(polyArea(P)) / o.ar > 0.82 && (o.b1 - o.b0) < 16 && kind !== 1 && b[0] < 16;
     if (rect) {
       const L = o.a1 - o.a0, Wd = o.b1 - o.b0, alongA = L >= Wd;
       const toW = (s, t, y) => [s * o.ux - t * o.uz, y, s * o.uz + t * o.ux];
@@ -569,10 +616,10 @@ function buildTown(T) {
   const nT = T.t.length, it = new THREE.InstancedMesh(trunkG, trunkM, nT), ic = new THREE.InstancedMesh(crownG, crownM, nT * 3), o3 = new THREE.Object3D();
   T.t.forEach(([x, z], i) => {
     const r = ((Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1 + 1) % 1, th = 3 + r * 2.5, cr = 2.2 + r * 1.6;
-    o3.position.set(x, th / 2, z); o3.scale.set(1, th, 1); o3.rotation.set(0, 0, 0); o3.updateMatrix(); it.setMatrixAt(i, o3.matrix);
+    const gy = GH(x, z) - 0.2; o3.position.set(x, gy + th / 2, z); o3.scale.set(1, th, 1); o3.rotation.set(0, 0, 0); o3.updateMatrix(); it.setMatrixAt(i, o3.matrix);
     for (let k = 0; k < 3; k++) {
       const a = k * 2.1 + r * 6;
-      o3.position.set(x + Math.cos(a) * cr * 0.35, th + cr * (0.55 + k * 0.25), z + Math.sin(a) * cr * 0.35); o3.scale.setScalar(cr * (1 - k * 0.18)); o3.rotation.set(r, a, 0); o3.updateMatrix(); ic.setMatrixAt(i * 3 + k, o3.matrix);
+      o3.position.set(x + Math.cos(a) * cr * 0.35, gy + th + cr * (0.55 + k * 0.25), z + Math.sin(a) * cr * 0.35); o3.scale.setScalar(cr * (1 - k * 0.18)); o3.rotation.set(r, a, 0); o3.updateMatrix(); ic.setMatrixAt(i * 3 + k, o3.matrix);
     }
   });
   it.castShadow = ic.castShadow = SHADOWS; it.receiveShadow = ic.receiveShadow = SHADOWS; scene.add(it, ic);
@@ -582,12 +629,12 @@ function buildTown(T) {
     const P = pts(br, 1), mat = br[0] === 'h' ? hedgeM : murM, hh = br[0] === 'h' ? 1.4 : br[0] === 'f' ? 1.3 : 1.2;
     for (let i = 0; i + 1 < P.length; i++) {
       const [x0, z0] = P[i], [x1, z1] = P[i + 1], l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.2) continue;
-      const m = new THREE.Mesh(boxGeo, mat); m.scale.set(br[0] === 'h' ? 0.9 : 0.3, hh, l); m.position.set((x0 + x1) / 2, hh / 2, (z0 + z1) / 2); m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      const m = new THREE.Mesh(boxGeo, mat); m.scale.set(br[0] === 'h' ? 0.9 : 0.3, hh, l); const gy = Math.min(GH(x0, z0), GH(x1, z1)); m.scale.y = hh + Math.abs(GH(x0, z0) - GH(x1, z1)); m.position.set((x0 + x1) / 2, gy + m.scale.y / 2, (z0 + z1) / 2); m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
       m.castShadow = m.receiveShadow = SHADOWS; scene.add(m);
     }
   }
   // ---------------- Kollision aus dem Raster (unsichtbar)
-  for (const q of T.rects) boxes.push({ min: new THREE.Vector3(q[0], 0, q[1]), max: new THREE.Vector3(q[2], q[4], q[3]), kind: 'bld' });
+  T.rects.forEach((q, i) => { const z = T.rz ? T.rz[i] : [0, q[4]]; boxes.push({ min: new THREE.Vector3(q[0], z[0], q[1]), max: new THREE.Vector3(q[2], z[1], q[3]), kind: 'bld' }); });
   // ---------------- Sperrzone: Bauzäune am Rand
   const fenceTex = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#ddd'; g.lineWidth = 2; for (let i = -w; i < w * 2; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } g.lineWidth = 8; g.strokeRect(0, 0, w, h); });
   const fenceM = HQ ? new THREE.MeshStandardMaterial({ map: fenceTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5, color: col(0xb8bcc0) }) : new THREE.MeshLambertMaterial({ map: fenceTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
@@ -596,10 +643,10 @@ function buildTown(T) {
     const l = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(l / 3.5);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, ry = Math.atan2(x1 - x0, z1 - z0);
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(l / n, 2), fenceM); p.position.set(x, 1.1, z); p.rotation.y = ry + Math.PI / 2; p.castShadow = SHADOWS; scene.add(p);
-      const f = new THREE.Mesh(boxGeo, footM); f.scale.set(0.25, 0.15, 0.6); f.position.set(x0 + (x1 - x0) * i / n, 0.075, z0 + (z1 - z0) * i / n); f.rotation.y = ry + Math.PI / 2; scene.add(f);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(l / n, 2), fenceM); p.position.set(x, GH(x, z) + 1.1, z); p.rotation.y = ry + Math.PI / 2; p.castShadow = SHADOWS; scene.add(p);
+      const f = new THREE.Mesh(boxGeo, footM); f.scale.set(0.25, 0.15, 0.6); f.position.set(x0 + (x1 - x0) * i / n, GH(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n) + 0.075, z0 + (z1 - z0) * i / n); f.rotation.y = ry + Math.PI / 2; scene.add(f);
     }
-    boxes.push({ min: new THREE.Vector3(Math.min(x0, x1) - 0.3, 0, Math.min(z0, z1) - 0.3), max: new THREE.Vector3(Math.max(x0, x1) + 0.3, 6, Math.max(z0, z1) + 0.3), kind: 'wall' });
+    boxes.push({ min: new THREE.Vector3(Math.min(x0, x1) - 0.3, -50, Math.min(z0, z1) - 0.3), max: new THREE.Vector3(Math.max(x0, x1) + 0.3, 200, Math.max(z0, z1) + 0.3), kind: 'wall' });
   };
   edge(-HW, -HD, HW, -HD); edge(-HW, HD, HW, HD); edge(-HW, -HD, -HW, HD); edge(HW, -HD, HW, HD);
 }
@@ -727,7 +774,10 @@ function physics1(e, dt) {
     tp.set(p.x, y, p.z); if (!hitsBox(tp, b, y)) continue;
     if (e.vel.y <= 0) { y = b.max.y; e.vel.y = 0; e.onGround = true; } else { y = b.min.y - PH - 0.001; e.vel.y = 0; }
   }
-  if (y <= 0) { y = 0; e.vel.y = 0; e.onGround = true; }
+  const gy = GH(p.x, p.z);
+  if (y <= gy) { y = gy; e.vel.y = 0; e.onGround = true; }
+  else if (HG && e.vel.y <= 0 && e.wasGround && y - gy < 0.45) { y = gy; e.vel.y = 0; e.onGround = true; } // bergab am Boden bleiben
+  e.wasGround = e.onGround;
   p.y = y;
 }
 function rayBox(o, d, min, max, maxT) {
@@ -749,7 +799,15 @@ function rayOb(o, d, b, maxT) {
 }
 function worldRay(o, d, maxT) {
   let best = maxT;
-  if (d.y < -1e-6) { const t = -o.y / d.y; if (t > 0 && t < best) best = t; }
+  if (!HG) { if (d.y < -1e-6) { const t = -o.y / d.y; if (t > 0 && t < best) best = t; } }
+  else { // Gelände in 1-m-Schritten abtasten, Treffer per Halbierung verfeinern
+    let tp = 0, inAir = o.y - GH(o.x, o.z);
+    for (let t = 1; t <= best + 1 && inAir > 0; t += 1) {
+      const tt = Math.min(t, best), y = o.y + d.y * tt - GH(o.x + d.x * tt, o.z + d.z * tt);
+      if (y <= 0) { let a = tp, b = tt; for (let k = 0; k < 8; k++) { const m = (a + b) / 2; if (o.y + d.y * m - GH(o.x + d.x * m, o.z + d.z * m) > 0) a = m; else b = m; } best = b; break; }
+      tp = tt; if (tt >= best) break;
+    }
+  }
   // Zellen entlang des Strahls ablaufen (2D-DDA), früh abbrechen
   gStamp++;
   let cx = Math.floor(o.x / GC), cz = Math.floor(o.z / GC);
@@ -968,10 +1026,10 @@ function loadProps(T) {
     const bulb = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.04, 0.22), M({ color: 0xfff4dc, emissive: 0xffe0b0, ei: HQ ? 5 : 1 }), n);
     byKind.lamp.forEach((p, i) => {
       const yaw = -p[3];
-      o3.rotation.set(0, yaw, 0); o3.position.set(p[1], 3, p[2]); o3.scale.set(1, 1, 1); o3.updateMatrix(); pole.setMatrixAt(i, o3.matrix);
+      const gy = GH(p[1], p[2]); o3.rotation.set(0, yaw, 0); o3.position.set(p[1], gy + 3, p[2]); o3.scale.set(1, 1, 1); o3.updateMatrix(); pole.setMatrixAt(i, o3.matrix);
       const fx = Math.cos(yaw) * 0.35, fz = -Math.sin(yaw) * 0.35;
-      o3.position.set(p[1] + fx, 6, p[2] + fz); o3.updateMatrix(); head.setMatrixAt(i, o3.matrix);
-      o3.position.set(p[1] + fx, 5.9, p[2] + fz); o3.updateMatrix(); bulb.setMatrixAt(i, o3.matrix);
+      o3.position.set(p[1] + fx, gy + 6, p[2] + fz); o3.updateMatrix(); head.setMatrixAt(i, o3.matrix);
+      o3.position.set(p[1] + fx, gy + 5.9, p[2] + fz); o3.updateMatrix(); bulb.setMatrixAt(i, o3.matrix);
     });
     pole.castShadow = head.castShadow = SHADOWS; scene.add(pole, head, bulb);
   }
@@ -992,7 +1050,7 @@ function loadProps(T) {
         else { mat.envMapIntensity = 0.8; }
         const im = new THREE.InstancedMesh(m.geometry, m.material, place.length);
         place.forEach((q, i) => {
-          o3.position.set(q[0], -box.min.y, q[1]); o3.rotation.set(0, q[2], 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
+          o3.position.set(q[0], GH(q[0], q[1]) - box.min.y, q[1]); o3.rotation.set(0, q[2], 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
           tmp.multiplyMatrices(o3.matrix, m.matrixWorld); im.setMatrixAt(i, tmp);
         });
         im.castShadow = SHADOWS; im.receiveShadow = SHADOWS; scene.add(im);
@@ -1126,7 +1184,7 @@ function spawnEnt(e) {
     for (const o of allEnts()) if (o.alive && o.team !== e.team) md = Math.min(md, Math.hypot(o.rpos.x - s[0], o.rpos.z - s[1]));
     if (md > bestD) { bestD = md; best = s; }
   }
-  e.pos.set(best[0] + rnd(-1, 1), 0, best[1] + rnd(-1, 1)); e.vel.set(0, 0, 0);
+  { const sx = best[0] + rnd(-1, 1), sz = best[1] + rnd(-1, 1); e.pos.set(sx, GH(sx, sz), sz); } e.vel.set(0, 0, 0);
   e.yaw = e.team === 0 ? -Math.PI / 2 : Math.PI / 2; e.pitch = 0;
   e.hp = 100; e.alive = true; e.prot = CFG.prot;
   if (e.rpos !== e.pos) e.rpos.copy(e.pos);
@@ -1465,10 +1523,11 @@ function updateNades(dt) {
     const n = nades[i]; n.t -= dt; n.v.y -= GRAV * dt;
     for (const ax of ['x', 'y', 'z']) {
       const old = n.p[ax]; n.p[ax] += n.v[ax] * dt;
-      if (n.p.y < 0.06) { n.p.y = 0.06; if (ax === 'y') { n.v.y *= -0.35; n.v.x *= 0.7; n.v.z *= 0.7; } }
+      const ng = GH(n.p.x, n.p.z) + 0.06;
+      if (n.p.y < ng) { if (ax !== 'y' && HG) { n.p[ax] = old; n.v[ax] *= -0.3; continue; } n.p.y = ng; if (ax === 'y') { n.v.y *= -0.35; n.v.x *= 0.7; n.v.z *= 0.7; } }
       else if (solidAt(n.p)) { n.p[ax] = old; n.v[ax] *= -0.4; }
     }
-    if (n.p.y <= 0.061) { const f = Math.max(0, 1 - 4 * dt); n.v.x *= f; n.v.z *= f; }
+    if (n.p.y <= GH(n.p.x, n.p.z) + 0.061) { const f = Math.max(0, 1 - 4 * dt); n.v.x *= f; n.v.z *= f; }
     n.m.position.copy(n.p);
     if (n.t <= 0) { scene.remove(n.m); nades.splice(i, 1); detonate(n); }
   }
@@ -1924,7 +1983,7 @@ function updateCamera(dt) {
   if (kit.swapT > 0) vm.position.y -= kit.swapT * 0.5;
   vm.rotation.z = kit.knifeT > 0 ? Math.sin(kit.knifeT / 0.3 * Math.PI) * 0.9 : 0; if (kit.knifeT > 0) vm.position.x -= Math.sin(kit.knifeT / 0.3 * Math.PI) * 0.12;
   flashT -= dt; flash.visible = flashT > 0; flashLight.intensity = flashT > 0 ? 2.2 : 0;
-  sun.position.set(camera.position.x + SUN_DIR.x * 90, SUN_DIR.y * 90, camera.position.z + SUN_DIR.z * 90); sun.target.position.set(camera.position.x, 0, camera.position.z);
+  { const gy = HG ? GH(camera.position.x, camera.position.z) : 0; sun.position.set(camera.position.x + SUN_DIR.x * 90, gy + SUN_DIR.y * 90, camera.position.z + SUN_DIR.z * 90); sun.target.position.set(camera.position.x, gy, camera.position.z); }
 }
 
 let last = performance.now();
@@ -1980,7 +2039,7 @@ setInterval(() => { if (document.hidden) { const n = performance.now(); let left
 // ---------------------------------------------------------------- menu
 const nm = $('nm');
 $(HQ ? 'qHi' : 'qLo').classList.add('on');
-$(TOWN ? 'mBf' : 'mHf').classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · Kartendaten © OpenStreetMap-Mitwirkende' : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
+$(TOWN ? 'mBf' : 'mHf').classList.add('on'); $('mapName').textContent = 'Karte: ' + MAPNAME + (TOWN ? ' · Kartendaten © OpenStreetMap-Mitwirkende · Gelände © GeoBasis-DE/LGB' : ''); $('mapSub').textContent = 'Karte: ' + MAPNAME;
 for (const [id, m] of [['mBf', 'bf'], ['mHf', 'hafen']]) $(id).onclick = () => { if (m !== MAPID) { store.set('kf_map', m); location.replace(location.pathname); } };
 for (const [id, q] of [['qHi', 'high'], ['qLo', 'low']]) $(id).onclick = () => { if (q !== QUALITY) { store.set('kf_q', q); location.replace(location.pathname); } };
 if (SOFTWARE) $('status').textContent = 'Hinweis: Dein Browser nutzt gerade keine Grafikkarte, deshalb läuft das Spiel in niedriger Grafik. Für flüssiges Spiel in Chrome unter Einstellungen > System „Grafikbeschleunigung verwenden“ einschalten und Chrome neu starten.';
@@ -2070,5 +2129,5 @@ function renderLoadouts() {
   }
 }
 renderLoadouts(); renderDaily();
-window.__kf = { me, ents, g, net, prog, nades, smokes, kit, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
+window.__kf = { me, ents, g, net, prog, nades, smokes, kit, gh: GH, dmg: (n, by) => applyDamage(me, n, by, false, 'VK-7') }; // für Tests
 })();
