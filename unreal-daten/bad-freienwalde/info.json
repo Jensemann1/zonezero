@@ -1,0 +1,34 @@
+{
+ "gebiet": "1,6 x 1,6 km = 2,56 km² um den Marktplatz Bad Freienwalde",
+ "crs": "EPSG:25833 (ETRS89 / UTM 33N), Hoehen DHHN2016",
+ "ursprung_utm": [
+  434600.0,
+  5849100.0
+ ],
+ "hoehe_null_m_nhn": 0.0,
+ "utm_bbox": [
+  433800.0,
+  5848300.0,
+  435400.0,
+  5849900.0
+ ],
+ "hoehe_min": 0.550000011920929,
+ "hoehe_max": 88.45999908447266,
+ "achsen": "glTF: x=Ost, y=oben, z=Sued; 1 = 1 m",
+ "unreal_landschaft": {
+  "datei": "gelaende_unreal_2017.png",
+  "aufloesung": "2017 x 2017",
+  "scale_x_cm": 79.365,
+  "scale_y_cm": 79.365,
+  "scale_z": 17.17,
+  "location_cm": [
+   -80000,
+   -80000,
+   4450.5
+  ],
+  "hinweis": "Dann liegt die Landschaft-Mitte auf dem Ursprung und Hoehe 0 = 0 m NHN, passend zu gebaeude_lod2.glb (1 m = 100 cm)."
+ },
+ "gebaeude": 2161,
+ "dreiecke_gebaeude": 41941,
+ "quelle": "© GeoBasis-DE/LGB (2026), dl-de/by-2-0, Daten geändert"
+}
